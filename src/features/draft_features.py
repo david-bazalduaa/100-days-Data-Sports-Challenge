@@ -100,13 +100,15 @@ def build_draft_features(draft_df: pd.DataFrame, combine_df: pd.DataFrame) -> pd
     df["has_combine_data"] = df[drill_raw_cols].notna().any(axis=1).astype(int)
     df["pos_group"] = df["position"].map(POS_MAPPING).fillna("OTHER")
 
+    df = df.sort_values(["season", "pick"]).reset_index(drop=True)
+
     # Cohort-adjusted target (capped at 9-year w_av saturation)
     max_observed_season = int(df["to"].max())
     df["eligible_seasons"] = (max_observed_season - df["season"] + 1).clip(lower=1, upper=9)
     df["w_av_clean"] = df["w_av"].fillna(0.0)
     df["target_wav_per_yr"] = df["w_av_clean"] / df["eligible_seasons"]
 
-    # Positional normalized Combine metrics
+    # Causal positional Combine z-scores & age imputation using only seasons <= s
     df["ht_inches"] = df["ht"].apply(parse_height_to_inches)
     df["speed_score"] = np.where(
         df["wt"].notna() & df["forty"].notna() & (df["forty"] > 0),
@@ -115,15 +117,38 @@ def build_draft_features(draft_df: pd.DataFrame, combine_df: pd.DataFrame) -> pd
     )
     higher_is_better = ["ht_inches", "wt", "vertical", "broad_jump", "bench", "speed_score"]
     lower_is_better = ["forty", "cone", "shuttle"]
-    z_cols = []
-    for col in higher_is_better + lower_is_better:
-        z_col = f"{col}_z"
-        grp = df.groupby("pos_group")[col]
-        z_vals = (df[col] - grp.transform("mean")) / grp.transform("std").replace(0, np.nan)
-        if col in lower_is_better:
-            z_vals = -z_vals
-        df[z_col] = z_vals
-        z_cols.append(z_col)
+    raw_metric_cols = higher_is_better + lower_is_better
+    z_cols = [f"{col}_z" for col in raw_metric_cols]
+    for z_col in z_cols:
+        df[z_col] = np.nan
+    df["age_at_draft"] = df["age"].astype(float)
+
+    for yr in sorted(df["season"].unique()):
+        yr_mask = df["season"] == yr
+        hist_pool = df.loc[df["season"] <= yr]
+        global_age_med = float(hist_pool["age"].median())
+        pos_age_med = hist_pool.groupby("pos_group")["age"].median().fillna(global_age_med)
+        age_missing = yr_mask & df["age_at_draft"].isna()
+        if age_missing.any():
+            df.loc[age_missing, "age_at_draft"] = df.loc[age_missing, "pos_group"].map(pos_age_med)
+
+        for col in raw_metric_cols:
+            z_col = f"{col}_z"
+            grp_stats = hist_pool.groupby("pos_group")[col].agg(["count", "mean", "std"])
+            global_mean = float(hist_pool[col].mean())
+            global_std = float(hist_pool[col].std())
+            if not np.isfinite(global_std) or global_std <= 0:
+                global_std = 1.0
+
+            pos_mean = grp_stats["mean"].fillna(global_mean)
+            pos_std = grp_stats["std"].where((grp_stats["count"] >= 5) & (grp_stats["std"] > 0), global_std)
+
+            mapped_mean = df.loc[yr_mask, "pos_group"].map(pos_mean).fillna(global_mean)
+            mapped_std = df.loc[yr_mask, "pos_group"].map(pos_std).fillna(global_std)
+            z_vals = (df.loc[yr_mask, col] - mapped_mean) / mapped_std
+            if col in lower_is_better:
+                z_vals = -z_vals
+            df.loc[yr_mask, z_col] = z_vals
 
     core_drill_z = ["forty_z", "vertical_z", "broad_jump_z", "bench_z", "cone_z", "shuttle_z"]
     df["combine_drills_completed"] = df[core_drill_z].notna().sum(axis=1)
@@ -176,7 +201,6 @@ def build_draft_features(draft_df: pd.DataFrame, combine_df: pd.DataFrame) -> pd
         ["Day 1 (R1)", "Day 2 (R2-R3)"],
         default="Day 3 (R4-R7)",
     )
-    df["age_at_draft"] = df["age"].fillna(df.groupby("pos_group")["age"].transform("median"))
     df["is_young_prospect"] = (df["age_at_draft"] <= 21).astype(int)
 
     id_meta = ["season", "pfr_player_id", "cfb_player_id", "pfr_player_name", "team", "position", "pos_group", "college"]
