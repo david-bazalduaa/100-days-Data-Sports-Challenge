@@ -55,6 +55,9 @@ reports/figures/*.svg
 
 # ----- MLflow / W&B -----
 mlruns/
+mlflow.db
+mlflow.db-*
+mlartifacts/
 wandb/
 *.mlflow
 
