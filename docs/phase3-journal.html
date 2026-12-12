@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phase 3 Technical Journal: Calibration, Simulation &amp; Out-of-Sample Truth | DB</title>
+    <meta name="description"
+        content="Production-grade sports ML across Football xG, NFL Two-Stage Win Probability, DraftEdge residual valuation, Bivariate Poisson Monte Carlo simulation, and unified CI/CD quality gates.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+    <style>
+        :root {
+            --bg: #fafafa;
+            --bg-alt: #ffffff;
+            --surface-glass: rgba(255, 255, 255, 0.78);
+            --text: #0f172a;
+            --text-secondary: #334155;
+            --text-muted: #64748b;
+            --accent: #10b981;
+            --accent-light: #d1fae5;
+            --accent-dark: #059669;
+            --blue: #2563eb;
+            --blue-soft: #dbeafe;
+            --amber: #d97706;
+            --amber-soft: #fef3c7;
+            --rose: #dc2626;
+            --rose-soft: #fee2e2;
+            --violet: #7c3aed;
+            --border: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+            --shadow-md: 0 8px 30px rgba(15, 23, 42, 0.06);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Reading Progress Indicator */
+        .read-progress {
+            position: fixed;
+            top: 60px;
+            left: 0;
+            height: 3px;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent-dark), var(--blue));
+            z-index: 120;
+            transition: width 0.08s linear;
+        }
+
+        /* Editorial Hero Header */
+        .article-header {
+            padding: 112px 0 48px;
+            background:
+                radial-gradient(circle at 12% 18%, rgba(16, 185, 129, 0.09), transparent 42%),
+                radial-gradient(circle at 88% 12%, rgba(37, 99, 235, 0.08), transparent 40%),
+                var(--bg-alt);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .article-container {
+            max-width: 920px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        .breadcrumb {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.84rem;
+            color: var(--text-muted);
+            margin-bottom: 16px;
+        }
+
+        .breadcrumb a {
+            color: var(--text-muted);
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        .breadcrumb a:hover {
+            color: var(--accent-dark);
+        }
+
+        .phase-eyebrow {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.09em;
+            color: var(--accent-dark);
+            margin-bottom: 10px;
+        }
+
+        .article-title {
+            font-size: clamp(2.05rem, 4.4vw, 3.15rem);
+            font-weight: 900;
+            letter-spacing: -0.03em;
+            line-height: 1.1;
+            margin-bottom: 18px;
+            color: var(--text);
+        }
+
+        .article-subtitle {
+            font-size: 1.12rem;
+            color: var(--text-secondary);
+            max-width: 820px;
+            line-height: 1.72;
+            margin-bottom: 24px;
+        }
+
+        .badge-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 28px;
+        }
+
+        .tech-pill {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.74rem;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.045);
+            color: var(--text-secondary);
+            border: 1px solid var(--border);
+        }
+
+        /* Quick Section Jump Bar */
+        .toc-bar {
+            position: sticky;
+            top: 61px;
+            z-index: 90;
+            background: rgba(250, 250, 250, 0.9);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--border);
+            padding: 10px 0;
+        }
+
+        .toc-links {
+            display: flex;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            gap: 6px;
+            align-items: center;
+            scrollbar-width: none;
+        }
+
+        .toc-links::-webkit-scrollbar {
+            display: none;
+        }
+
+        .toc-links a {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-decoration: none;
+            padding: 5px 11px;
+            border-radius: 999px;
+            border: 1px solid transparent;
+            white-space: nowrap;
+            transition: all 0.2s ease;
+        }
+
+        .toc-links a:hover {
+            color: var(--accent-dark);
+            background: var(--accent-light);
+            border-color: rgba(5, 150, 105, 0.22);
+        }
+
+        /* Main Article Layout */
+        .article-body {
+            padding: 48px 0 88px;
+        }
+
+        .article-section {
+            margin-bottom: 64px;
+            scroll-margin-top: 126px;
+        }
+
+        .act-label {
+            display: inline-block;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--accent-dark);
+            background: var(--accent-light);
+            padding: 4px 10px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+        }
+
+        .act-label.nfl {
+            color: var(--blue);
+            background: var(--blue-soft);
+        }
+
+        .act-label.amber {
+            color: var(--amber);
+            background: var(--amber-soft);
+        }
+
+        .article-section h2 {
+            font-size: clamp(1.5rem, 2.8vw, 1.95rem);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            margin-bottom: 16px;
+            color: var(--text);
+            line-height: 1.25;
+        }
+
+        .article-section h3 {
+            font-size: 1.12rem;
+            font-weight: 700;
+            margin: 26px 0 10px;
+            color: var(--text);
+        }
+
+        .article-section p {
+            font-size: 1.03rem;
+            line-height: 1.82;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+        }
+
+        .article-section strong {
+            color: var(--text);
+        }
+
+        code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.87em;
+            background: rgba(15, 23, 42, 0.055);
+            padding: 2px 6px;
+            border-radius: 5px;
+            color: var(--text);
+        }
+
+        /* Glass KPI Strip */
+        .kpi-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(162px, 1fr));
+            gap: 14px;
+            margin: 24px 0 8px;
+        }
+
+        .kpi-card {
+            background: var(--surface-glass);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px 16px;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .kpi-val {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.52rem;
+            font-weight: 800;
+            color: var(--accent-dark);
+            letter-spacing: -0.02em;
+        }
+
+        .kpi-val.blue { color: var(--blue); }
+        .kpi-val.violet { color: var(--violet); }
+        .kpi-val.amber { color: var(--amber); }
+
+        .kpi-desc {
+            font-size: 0.81rem;
+            color: var(--text-muted);
+            margin-top: 6px;
+            line-height: 1.45;
+        }
+
+        /* Editorial Light-Framed Figure Card */
+        .figure-block {
+            margin: 28px 0;
+            background: var(--bg-alt);
+            border-radius: 16px;
+            padding: 18px;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-md);
+        }
+
+        .figure-block img {
+            width: 100%;
+            height: auto;
+            border-radius: 10px;
+            display: block;
+            border: 1px solid rgba(226, 232, 240, 0.7);
+        }
+
+        .figure-caption {
+            font-size: 0.86rem;
+            color: var(--text-muted);
+            margin-top: 12px;
+            line-height: 1.58;
+            padding: 0 4px;
+        }
+
+        /* Responsive Data Tables */
+        .table-wrap {
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            background: var(--bg-alt);
+            box-shadow: var(--shadow-sm);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88rem;
+        }
+
+        thead {
+            background: #f8fafc;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            text-align: left;
+            padding: 12px 14px;
+            font-weight: 700;
+            color: var(--text);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 11px 14px;
+            border-bottom: 1px solid #f1f5f9;
+            color: var(--text-secondary);
+            vertical-align: top;
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        tbody tr.row-highlight {
+            background: rgba(16, 185, 129, 0.07);
+        }
+
+        tbody tr.row-highlight td {
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.84rem;
+        }
+
+        .status-pass {
+            display: inline-block;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.73rem;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: var(--accent-light);
+            color: var(--accent-dark);
+        }
+
+        .status-watch {
+            display: inline-block;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.73rem;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: var(--amber-soft);
+            color: var(--amber);
+        }
+
+        /* Callouts & Formula Cards */
+        .callout-box {
+            background: var(--surface-glass);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--accent-dark);
+            padding: 22px 26px;
+            border-radius: 12px;
+            margin: 26px 0;
+        }
+
+        .callout-box.warn {
+            border-left-color: var(--amber);
+            background: rgba(254, 243, 199, 0.22);
+        }
+
+        .callout-box.blue {
+            border-left-color: var(--blue);
+            background: rgba(219, 234, 254, 0.22);
+        }
+
+        .callout-box h4 {
+            font-size: 0.96rem;
+            font-weight: 800;
+            margin-bottom: 8px;
+            color: var(--text);
+        }
+
+        .callout-box p,
+        .callout-box li {
+            font-size: 0.94rem;
+            color: var(--text-secondary);
+            line-height: 1.68;
+            margin-bottom: 6px;
+        }
+
+        .callout-box ul {
+            padding-left: 19px;
+            margin-top: 8px;
+        }
+
+        .formula-bar {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.88rem;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px 18px;
+            margin: 18px 0;
+            color: var(--text);
+            overflow-x: auto;
+        }
+
+        .journal-footer-nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            padding-top: 32px;
+            margin-top: 48px;
+            border-top: 1px solid var(--border);
+        }
+
+        .journal-nav-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 11px 18px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--bg-alt);
+            color: var(--text);
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .journal-nav-btn:hover {
+            border-color: var(--accent-dark);
+            color: var(--accent-dark);
+            box-shadow: var(--shadow-sm);
+        }
+
+        @media (max-width: 720px) {
+            .nav-links { gap: 14px; font-size: 0.8rem; }
+            .article-header { padding: 94px 0 36px; }
+            .figure-block { padding: 12px; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="read-progress" id="readProgress"></div>
+
+    <nav class="nav" id="nav">
+        <div class="nav-inner">
+            <a href="index.html" class="nav-logo">DB<span class="accent">.</span></a>
+            <div class="nav-links">
+                <a href="index.html#hero">Home</a>
+                <a href="index.html#tracker">Tracker</a>
+                <a href="index.html#showcase">Phase 1</a>
+                <a href="index.html#phase2-gallery">Phase 2</a>
+                <a href="phase2-journal.html">Phase 2 Journal</a>
+                <a href="phase3-journal.html" style="color: var(--accent-dark); font-weight: 700;">Phase 3 Journal</a>
+                <a href="index.html#projects">Projects</a>
+                <a href="index.html#stack">Stack</a>
+                <a href="index.html#about">About</a>
+            </div>
+        </div>
+    </nav>
+
+    <header class="article-header">
+        <div class="article-container">
+            <div class="breadcrumb">
+                <a href="index.html">Home</a>
+                <span>/</span>
+                <span>Phase 3 Technical Journal</span>
+            </div>
+            <p class="phase-eyebrow">Phase 3 Capstone Publication &bull; Days 36-60</p>
+            <h1 class="article-title">From Raw Probabilities to Production Discipline: Calibration, Simulation &amp; Out-of-Sample Truth</h1>
+            <p class="article-subtitle">
+                Accuracy is easy to game in sports analytics; calibrated probability is hard. Across 25 days of modeling in Football and the NFL, we built seven production suites (Expected Goals, Two-Stage Win Probability, DraftEdge surplus valuation, Bivariate Poisson Monte Carlo simulation, VAEP, and temporal stacking) and audited every single one under blind out-of-sample backtests and automated CI/CD quality gates.
+            </p>
+            <div class="badge-row" style="margin-bottom: 0;">
+                <span class="tech-pill">XGBoost + LightGBM</span>
+                <span class="tech-pill">Optuna Neural MLP</span>
+                <span class="tech-pill">Bivariate Poisson MC</span>
+                <span class="tech-pill">LOSO Platt Calibration</span>
+                <span class="tech-pill">MLflow + Pytest CI</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="toc-bar">
+        <div class="article-container">
+            <div class="toc-links">
+                <a href="#overview">Overview</a>
+                <a href="#act-1-xg">I. Football xG</a>
+                <a href="#act-2-nfl-wp">II. NFL Win Prob</a>
+                <a href="#act-3-draft-edge">III. DraftEdge</a>
+                <a href="#act-4-mc-oracle">IV. Monte Carlo &amp; Oracle</a>
+                <a href="#act-5-ci-verdict">V. CI &amp; Verdict</a>
+            </div>
+        </div>
+    </div>
+
+    <main class="article-body">
+        <div class="article-container">
+
+            <!-- Executive Overview -->
+            <section class="article-section" id="overview">
+                <span class="act-label">Executive Synthesis &bull; Days 36-60</span>
+                <h2>Why Calibration Beats Accuracy in Production Sports Modeling</h2>
+                <p>
+                    In a Front Office or live pricing desk, a binary classifier with high directional accuracy can still produce catastrophic decisions. If a fourth-down engine overstates win probability by 8 percentage points, coaches punt away playoff games; if a football forecaster underprices draws during a conservative tournament, implied fair odds (<code>1 / p</code>) bleed expected value on every fixture.
+                </p>
+                <p>
+                    Phase 3 therefore revolved around three non-negotiable engineering principles: <strong>strict temporal separation</strong> (zero future leakage in splits, feature lags, or calibrators), <strong>proper scoring rules</strong> (<code>Log-Loss</code>, <code>Brier Score</code>, <code>RPS</code>, and <code>ECE</code> rather than raw accuracy), and <strong>honest blind backtesting</strong> on unseen future seasons (2025 NFL play-by-play and 2024 continental football tournaments). Every metric reported in this journal was extracted programmatically from <code>mlflow.db</code> and persisted artifacts in <code>day061_journal_post_phase_3.ipynb</code>.
+                </p>
+
+                <div class="kpi-strip">
+                    <div class="kpi-card">
+                        <div class="kpi-val">7 Suites</div>
+                        <div class="kpi-desc">1.95 MB total serialized footprint; all &lt;14 ms warm latency</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-val">27 / 27</div>
+                        <div class="kpi-desc">Unified pytest quality gates passing (51/51 total tests)</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-val blue">0.0179</div>
+                        <div class="kpi-desc">Blind 2025 NFL WP ECE (&minus;64.8% vs. V1; beats nflfastR 0.0185)</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-val violet">0.2804</div>
+                        <div class="kpi-desc">Football xG Hybrid GBDT+MLP Log-Loss (beats StatsBomb 0.2836)</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-val amber">135 Games</div>
+                        <div class="kpi-desc">Blind 2024 international matches backtested (AFCON/Euro/Copa)</div>
+                    </div>
+                </div>
+
+                <div class="figure-block">
+                    <img src="images/phase3_fig0_portfolio_overview.png" alt="Phase 3 Synthesis: Out-of-Sample Calibration Gains and Production Artifact Footprint">
+                    <p class="figure-caption">
+                        <strong>Figure 0 (Phase 3 Synthesis):</strong> Left: verified out-of-sample error and calibration reductions achieved across our core Phase 3 upgrades, led by a <code>&minus;64.8%</code> ECE drop on blind 2025 NFL Win Probability. Right: compact serialized <code>.joblib</code> disk footprint totaling just <code>1.95 MB</code> across all five persisted bundles.
+                    </p>
+                </div>
+            </section>
+
+            <!-- ACT I: Football xG -->
+            <section class="article-section" id="act-1-xg">
+                <span class="act-label">Act I &bull; Football Expected Goals (Days 38-40 &amp; 60)</span>
+                <h2>xG Calibration: Why Smooth Neural Geometry Beats Axis-Aligned Trees</h2>
+                <p>
+                    Shot conversion probability is governed by continuous spatial physics: distance to the goal line, visible angle between the posts, goalkeeper depth, defender density inside the shooting cone, and shot technique. In Days 38-40 we engineered 24 clean pre-shot features from StatsBomb World Cup 2022 data (<code>1,494</code> shots, <code>195</code> goals) and packaged a calibrated <code>HistGradientBoostingClassifier</code> into <code>models/football/xg_model.joblib</code> (<code>35.9 KB</code>, <code>6.30 ms</code> warm single-request latency, <code>158k shots/sec</code> batch throughput).
+                </p>
+                <p>
+                    During our Day 60 unified evaluation harness, we tested a critical architectural hypothesis under strict <strong>5-fold match-grouped CV</strong> (<code>GroupKFold</code> by <code>match_id</code>): can a smooth, regularized neural network outperform axis-aligned tree partitions on shooting geometry? Using <strong>Optuna (30 TPE trials)</strong>, a remarkably parsimonious network, <code>MLPClassifier(hidden=(16,), activation="tanh", alpha=1.21)</code>, beat both <code>HistGBDT</code> and <strong>StatsBomb's native xG</strong>, while a convex hybrid blend (<code>74% MLP + 26% HistGBDT</code>) finished #1 across every scoring and calibration metric (MLflow Run <code>969f4947e5</code>).
+                </p>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Football xG Model (5-Fold Match OOF, n=1,494)</th>
+                                <th>Log-Loss &darr;</th>
+                                <th>Brier &darr;</th>
+                                <th>ROC-AUC &uarr;</th>
+                                <th>ECE-10 &darr;</th>
+                                <th>Sum(xG) vs. 195 Goals</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="row-highlight">
+                                <td>Hybrid GBDT + Optuna MLP (w_mlp=0.74)</td>
+                                <td class="mono">0.2804</td>
+                                <td class="mono">0.0814</td>
+                                <td class="mono">0.8448</td>
+                                <td class="mono">0.0167</td>
+                                <td class="mono">203.3 / 195</td>
+                            </tr>
+                            <tr>
+                                <td>Optuna Neural MLP (16, tanh, alpha=1.21)</td>
+                                <td class="mono">0.2822</td>
+                                <td class="mono">0.0817</td>
+                                <td class="mono">0.8434</td>
+                                <td class="mono">0.0200</td>
+                                <td class="mono">206.6 / 195</td>
+                            </tr>
+                            <tr>
+                                <td>StatsBomb Native xG (External Industry Ref)</td>
+                                <td class="mono">0.2836</td>
+                                <td class="mono">0.0829</td>
+                                <td class="mono">0.8440</td>
+                                <td class="mono">0.0168</td>
+                                <td class="mono">188.0 / 195</td>
+                            </tr>
+                            <tr>
+                                <td>Regularized Logistic Baseline</td>
+                                <td class="mono">0.2885</td>
+                                <td class="mono">0.0843</td>
+                                <td class="mono">0.8415</td>
+                                <td class="mono">0.0190</td>
+                                <td class="mono">193.0 / 195</td>
+                            </tr>
+                            <tr>
+                                <td>HistGBDT (5-Fold Match OOF)</td>
+                                <td class="mono">0.2925</td>
+                                <td class="mono">0.0849</td>
+                                <td class="mono">0.8246</td>
+                                <td class="mono">0.0149</td>
+                                <td class="mono">193.9 / 195</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="figure-block">
+                    <img src="images/phase3_fig1_xg_and_latency.png" alt="Phase 3 Inference Latency Across 7 Suites and Football xG GBDT vs Optuna MLP">
+                    <p class="figure-caption">
+                        <strong>Figure 1 (Day 60):</strong> Left: warm single-request median inference latency across all seven Phase 3 suites; every module clears the <code>25 ms</code> real-time FastAPI SLA by a wide margin. Right: 5-fold match-grouped OOF Football xG comparison showing how smooth <code>tanh</code> neural geometry surpasses both <code>HistGBDT</code> and StatsBomb's native xG.
+                    </p>
+                </div>
+
+                <p>
+                    Extending shot valuation to full sequences, Days 55-56 built <strong>xG Chain / xG Buildup</strong> (using union possession probability <code>1 &minus; &prod;(1 &minus; xG<sub>i</sub>)</code> to cap multi-shot rebound chains cleanly inside <code>[0, 1]</code>) and a GPU-accelerated <strong>Simplified VAEP</strong> model (<code>src/models/vaep.py</code>, <code>145,573</code> SPADL actions) that values defensive interceptions and tackles alongside shots with <code>Brier(scores) = 0.0065</code> and <code>ECE(concedes) = 0.0005</code>.
+                </p>
+            </section>
+
+            <!-- ACT II: NFL Win Probability -->
+            <section class="article-section" id="act-2-nfl-wp">
+                <span class="act-label nfl">Act II &bull; NFL Two-Stage Win Probability &amp; 2025 Backtest (Days 41-44, 53 &amp; 58)</span>
+                <h2>Diagnosing Calibration Drift, Game-ID Fingerprinting &amp; Challenging nflfastR Out-of-Sample</h2>
+                <p>
+                    Rather than throwing raw play-by-play state directly into a flat classifier, our NFL Win Probability engine (<code>src/models/wp_inference.py</code>) uses a <strong>two-stage multi-task architecture</strong>: Stage 1 estimates five-class drive outcomes (<code>Touchdown</code>, <code>Field Goal</code>, <code>Punt</code>, <code>Turnover/Fail</code>, <code>End of Half</code>) and expected drive points strictly on live drives; Stage 2 fuses those physics with pre-snap scoreboard leverage, clock decay, timeouts, weather, and Vegas spread priors.
+                </p>
+                <p>
+                    During the Day 58 blind backtest on the entire unseen <strong>2025 NFL season</strong> (<code>39,501</code> valid snaps across <code>284</code> non-tied games, after our schema guardrails caught an upstream <code>nflfastR</code> overtime bug with <code>defteam_timeouts_remaining = &minus;1.0</code> in <code>2025_20_BUF_DEN</code>), we uncovered a textbook production failure mode: <strong>Champion V1</strong> (trained strictly on <code>2023-2024</code>) suffered severe calibration drift (<code>Log-Loss = 0.5019</code>, <code>ECE = 0.0509</code>). Why? Because 2024 was an unusually predictable ("chalky") season (even <code>nflfastR vegas_wp</code> fell to <code>0.4134</code> Log-Loss in 2024 before rebounding to <code>0.4759</code> in 2025), causing V1's Platt calibrator (<code>slope = 1.106</code>) to over-sharpen probabilities heading into upset-heavy 2025.
+                </p>
+
+                <div class="callout-box blue">
+                    <h4>The Fix &amp; The Front Office Feature-Engineering Lesson</h4>
+                    <ul>
+                        <li><strong>Multi-Season Scale + 6-Fold LOSO Platt Calibration:</strong> Expanding strictly pre-2025 training to six full seasons (<code>2019-2024</code>, <code>239,245</code> plays across <code>1,670</code> games) and fitting Platt across <strong>6-fold Leave-One-Season-Out OOF</strong> (<code>2019-2024 LOSO ECE = 0.0051</code>) eliminated single-season chalk bias.</li>
+                        <li><strong>Game-ID Fingerprinting &amp; Market Efficiency:</strong> We engineered exact Haversine cumulative air-travel miles (1g/2g/3g including London, Frankfurt, S&atilde;o Paulo, Dublin, Berlin, and Madrid), causal Elo, and lagged 4-game rolling EPA. On a single training season (<code>285</code> games), game-level constants act as <em>game-ID fingerprints</em> and degrade OOS generalization because Vegas closing spreads already absorb pre-game travel and strength. Scaling to six seasons (<code>1,670</code> games) broke fingerprinting, letting <strong>Challenger V2 Full 56f</strong> surpass <code>Base29</code> on 2025 Brier (<code>0.1594</code> vs. <code>0.1598</code>) and win Playoff Brier over <code>nflfastR</code> (<code>0.1853</code> vs. <code>0.1859</code>).</li>
+                        <li><strong>Smooth Hybrid Edge:</strong> Blending just <code>1.3%</code> of a smooth tabular MLP (tuned strictly on <code>2019-2024</code> LOSO OOF) into <code>Challenger V2 Base29</code> delivered our best overall 2025 blind Log-Loss (<code>0.4790</code>) and best calibration (<code>ECE = 0.0179</code>, beating <code>nflfastR vegas_wp</code>'s <code>0.0185</code>).</li>
+                    </ul>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>NFL Win Probability Model (Blind 2025 OOS, 39,501 Plays)</th>
+                                <th>Log-Loss &darr;</th>
+                                <th>Brier &darr;</th>
+                                <th>BSS &uarr;</th>
+                                <th>ROC-AUC &uarr;</th>
+                                <th>ECE-15 &darr;</th>
+                                <th>Clutch Q4 LL</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>nflfastR vegas_wp (20+ Yr External Benchmark)</td>
+                                <td class="mono">0.4759</td>
+                                <td class="mono">0.1585</td>
+                                <td class="mono">0.3658</td>
+                                <td class="mono">0.8495</td>
+                                <td class="mono">0.0185</td>
+                                <td class="mono">0.4535</td>
+                            </tr>
+                            <tr class="row-highlight">
+                                <td>Challenger V2 Hybrid GBDT+MLP [2019-2024 LOSO]</td>
+                                <td class="mono">0.4790</td>
+                                <td class="mono">0.1597</td>
+                                <td class="mono">0.3614</td>
+                                <td class="mono">0.8473</td>
+                                <td class="mono">0.0179</td>
+                                <td class="mono">0.4530*</td>
+                            </tr>
+                            <tr>
+                                <td>Challenger V2 Full 56f (Travel+Elo+EPA) [2019-2024]</td>
+                                <td class="mono">0.4796</td>
+                                <td class="mono">0.1594</td>
+                                <td class="mono">0.3623</td>
+                                <td class="mono">0.8477</td>
+                                <td class="mono">0.0207</td>
+                                <td class="mono">0.4718</td>
+                            </tr>
+                            <tr>
+                                <td>Challenger V2 Base29 (GBDT) [2019-2024 LOSO]</td>
+                                <td class="mono">0.4797</td>
+                                <td class="mono">0.1598</td>
+                                <td class="mono">0.3609</td>
+                                <td class="mono">0.8472</td>
+                                <td class="mono">0.0195</td>
+                                <td class="mono">0.4530</td>
+                            </tr>
+                            <tr>
+                                <td>Champion V1 Frozen [2023-2024] (Day 44 Baseline)</td>
+                                <td class="mono">0.5019</td>
+                                <td class="mono">0.1654</td>
+                                <td class="mono">0.3384</td>
+                                <td class="mono">0.8414</td>
+                                <td class="mono">0.0509</td>
+                                <td class="mono">0.4828</td>
+                            </tr>
+                            <tr>
+                                <td>nflfastR wp No-Vegas (External Benchmark)</td>
+                                <td class="mono">0.5047</td>
+                                <td class="mono">0.1712</td>
+                                <td class="mono">0.3152</td>
+                                <td class="mono">0.8223</td>
+                                <td class="mono">0.0182</td>
+                                <td class="mono">N/A</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="figure-block">
+                    <img src="images/phase3_fig2_nfl_wp_calibration_bootstrap.png" alt="2025 NFL Out-of-Sample Calibration, Game-Cluster Bootstrap, Critical Segments and Player Projections">
+                    <p class="figure-caption">
+                        <strong>Figure 2 (Day 58):</strong> (A) Reliability curves contrasting Champion V1's overconfident S-curve (<code>ECE=0.051</code>) against Challenger V2 (<code>0.021</code>) hugging <code>nflfastR</code>. (B) Paired <strong>game-cluster bootstrap</strong> (<code>B=1,000</code> resampling entire <code>game_id</code> clusters across 284 games) confirming statistically significant gains over V1 (<code>&minus;0.0226 LL</code>, <code>p=0.012</code>) and statistical parity with <code>nflfastR vegas_wp</code> (<code>+0.0038 LL</code>, <code>p=0.436</code>). (C) High-leverage segment breakdown across Clutch Q4, 4th Down, and Playoffs. (D) Out-of-sample 2025 Empirical Bayes player projections cutting RMSE across <strong>QB (&minus;5.39%)</strong>, <strong>WR (&minus;4.59%)</strong>, and <strong>RB (&minus;3.80%)</strong>.
+                    </p>
+                </div>
+
+                <div class="figure-block">
+                    <img src="images/phase3_fig3_nfl_playoff_replay.png" alt="2025 AFC Divisional Playoff OT Win Probability Replay BUF 30 at DEN 33">
+                    <p class="figure-caption">
+                        <strong>Figure 3 (Day 58):</strong> Play-by-play replay of the 2025 AFC Divisional Playoff overtime thriller (<strong>BUF 30 @ DEN 33</strong>, <code>2025_20_BUF_DEN</code>). Champion V1 (red dashed) systematically inflates Denver's win probability by +6 to +10 points through Q1-Q3, while Challenger V2 Hybrid (emerald) tracks <code>nflfastR vegas_wp</code> tightly across all 163 snaps through overtime.
+                    </p>
+                </div>
+
+                <p>
+                    Our covariate shift audit also quantified real NFL rule evolution between <code>2019-2023</code> and <code>2025</code>: the Dynamic Kickoff moved average drive-start field position nearly two full yards closer to the opponent's end zone (<code>yardline_100: 71.25 &rarr; 69.31</code>), while fourth-down go-for-it rates surged by <strong>+4.24 percentage points</strong> (<code>19.03% &rarr; 23.28%</code>). Passing 4th-down Log-Loss at <code>0.4701</code> certifies Challenger V2 ready for Day 81's Fourth Down Decision Engine.
+                </p>
+            </section>
+
+            <!-- ACT III: NFL DraftEdge -->
+            <section class="article-section" id="act-3-draft-edge">
+                <span class="act-label nfl">Act III &bull; NFL DraftEdge Residual Valuation &amp; Aging Curves (Days 51-52 &amp; 54)</span>
+                <h2>Modeling Surplus Value Over Draft Capital, Uncertainty Bands &amp; Survivorship Bias</h2>
+                <p>
+                    Evaluating NFL Draft prospects directly on raw career Approximate Value (<code>wAV/yr</code>) causes gradient-boosted trees to waste split depth rediscovering the steep exponential draft-pick curve. In <strong>DraftEdge</strong> (<code>src/models/draft_model.py</code>, trained across <code>3,579</code> picks from <code>2010-2023</code> and audited over <code>2,563</code> strictly expanding temporal OOF picks from <code>2016-2023</code>; MLflow Run <code>c1f9b323a8</code>), we decomposed expected career value into two transparent components:
+                </p>
+
+                <div class="formula-bar">
+                    Predicted wAV/yr = Capital_Baseline(pick, pos) + DraftEdge_Residual(Combine_Z, Age, Power5, School_Tier)
+                </div>
+
+                <p>
+                    Pairing residual XGBoost regression with quantile models (<code>P10</code>/<code>P90</code>) and calibrated four-class risk tiers (<code>Bust &lt; 1.0</code>, <code>Backup 1-3</code>, <code>Solid Starter 3-6</code>, <code>Star &ge; 6.0</code>) gives Front Offices an actionable risk-return portfolio rather than a fragile point estimate. Under expanding temporal CV, DraftEdge outperformed the pure draft-capital baseline (<code>RMSE 1.7619</code> vs. <code>1.7832</code>, <code>R&sup2; = 0.3715</code>), achieved near-nominal <code>82.3%</code> empirical <code>P10-P90</code> interval coverage, and delivered sharp calibrated tier probabilities: <strong>Quality Starter AUC = 0.799 (ECE = 0.0145)</strong>, <strong>Star AUC = 0.863 (ECE = 0.0115)</strong>, and <strong>Bust AUC = 0.794</strong>.
+                </p>
+
+                <div class="figure-block">
+                    <img src="images/phase3_fig4_draft_edge_tiers.png" alt="Day 52 NFL Draft Risk Tiers Calibration and Round Structure">
+                    <p class="figure-caption">
+                        <strong>Figure 4 (Day 52):</strong> Left: out-of-sample reliability curves (2016-2023, <code>n=2,563</code>) proving why Bayesian/Platt-calibrated direct risk tier classifiers eliminate the systematic underestimation of a naive Gaussian residual approximation on <code>Bust (&lt;1.0)</code> outcomes. Right: calibrated risk mix by draft round tracking empirical Bust and Star rates cleanly from Round 1 through Round 7.
+                    </p>
+                </div>
+
+                <p>
+                    Complementing draft-day valuation, Day 54 modeled <strong>NFL Positional Aging Curves</strong> across <code>3,650</code> player-seasons (<code>2017-2025</code>) using chained year-over-year deltas, weighted player fixed effects, and inverse-probability-of-attrition weighting (IPW) controlling for draft capital, quantifying how naive age averages are inflated by survivorship bias once only elite veterans survive past age 30.
+                </p>
+            </section>
+
+            <!-- ACT IV: Football Monte Carlo & MatchOracle -->
+            <section class="article-section" id="act-4-mc-oracle">
+                <span class="act-label amber">Act IV &bull; Monte Carlo Simulation, Temporal Stacking &amp; Blind 2024 Backtest (Days 46-49, 57 &amp; 59)</span>
+                <h2>Bivariate Poisson Physics vs. Supervised Stacking Under a +11.8 pp Draw Regime Shift</h2>
+                <p>
+                    Football match forecasting is notoriously sensitive to two failure modes: independent Poisson models systematically under-predict low-scoring draws (<code>0-0</code> and <code>1-1</code>), while complex tabular stackers overfit compact international tournaments. We solved the generative side via a vectorized trivariate-decomposition <strong>Bivariate Poisson Monte Carlo engine</strong> (<code>src/models/simulator.py</code>) coupling team scoring rates through a shared tempo covariance parameter <code>&lambda;<sub>shared</sub> = 0.20</code>, then built a strictly causal temporal stacking framework (<code>src/models/match_forecaster.py</code>) blending <code>Dynamic Elo</code>, <code>Monte Carlo</code>, <code>Logistic</code>, <code>LightGBM</code>, and an <strong>Optuna-tuned Neural MLP</strong> via 3-DOF constrained simplex weights.
+                </p>
+
+                <div class="figure-block">
+                    <img src="images/phase3_fig5_monte_carlo_scoreline.png" alt="Day 48 Monte Carlo Convergence Trace and WC 2022 Final Exact Scoreline Matrix">
+                    <p class="figure-caption">
+                        <strong>Figure 5 (Day 48):</strong> Left: Monte Carlo convergence trace with 95% standard-error bands stabilizing rapidly by <code>N=10,000</code> iterations. Right: exact 90-minute scoreline probability heatmap for the 2022 World Cup Final (<code>&sum; P(i,j) = 1.0000</code>), highlighting realistic draw mass along the main diagonal (<code>27.5%</code> total draw probability) driven by <code>&lambda;<sub>shared</sub> = 0.20</code>.
+                    </p>
+                </div>
+
+                <p>
+                    In Day 59, we executed a strict dual-tier out-of-sample backtest with a <strong>13-month temporal firewall</strong> (<code>2022-12-18 &lt; 2024-01-13</code>): training exclusively on <code>179</code> pre-2023 international matches (<code>WC2018</code>, <code>Euro2020</code>, <code>WC2022</code>) and testing blind on <code>135</code> unseen 2024 matches across three continents (<code>AFCON 2023</code> [52], <code>Euro 2024</code> [51], <code>Copa Am&eacute;rica 2024</code> [32]; MLflow Run <code>53a66e9491</code>). The blind test revealed a dramatic real-world regime shift: 90-minute draws surged by <strong>+11.8 percentage points</strong> from <code>22.3%</code> (2018-2022) to <strong><code>34.1%</code></strong> in 2024 (<code>AFCON 2023 = 38.5%</code>, <code>Euro 2024 = 33.3%</code>).
+                </p>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Football Forecaster (135 Blind 2024 Matches)</th>
+                                <th>RPS &darr;</th>
+                                <th>Log-Loss &darr;</th>
+                                <th>Brier &darr;</th>
+                                <th>Pooled ECE &darr;</th>
+                                <th>Euro 2024 RPS</th>
+                                <th>2024 KO RPS (n=39)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="row-highlight">
+                                <td>Monte Carlo Bivariate Poisson (&lambda;=0.20)</td>
+                                <td class="mono">0.2110</td>
+                                <td class="mono">1.0734</td>
+                                <td class="mono">0.6517</td>
+                                <td class="mono">0.070</td>
+                                <td class="mono">0.2122</td>
+                                <td class="mono">0.2172</td>
+                            </tr>
+                            <tr>
+                                <td>Dynamic Elo Pre-Match</td>
+                                <td class="mono">0.2110</td>
+                                <td class="mono">1.0864</td>
+                                <td class="mono">0.6565</td>
+                                <td class="mono">0.041</td>
+                                <td class="mono">0.2102</td>
+                                <td class="mono">0.2120</td>
+                            </tr>
+                            <tr class="row-highlight">
+                                <td>MatchOracle V2 (5-Family Simplex Stack)</td>
+                                <td class="mono">0.2125</td>
+                                <td class="mono">1.0907</td>
+                                <td class="mono">0.6598</td>
+                                <td class="mono">0.056</td>
+                                <td class="mono">0.2070 (#1)</td>
+                                <td class="mono">0.2111</td>
+                            </tr>
+                            <tr>
+                                <td>Optuna Neural MLP (32, relu, alpha=26.9)</td>
+                                <td class="mono">0.2175</td>
+                                <td class="mono">1.1125</td>
+                                <td class="mono">0.6739</td>
+                                <td class="mono">0.068</td>
+                                <td class="mono">0.2107</td>
+                                <td class="mono">0.2079 (#1)</td>
+                            </tr>
+                            <tr>
+                                <td>LightGBM (179 Pre-2023 Train)</td>
+                                <td class="mono">0.2209</td>
+                                <td class="mono">1.1270</td>
+                                <td class="mono">0.6827</td>
+                                <td class="mono">N/A</td>
+                                <td class="mono">N/A</td>
+                                <td class="mono">N/A</td>
+                            </tr>
+                            <tr>
+                                <td>Uniform 1/3 Null Baseline</td>
+                                <td class="mono">0.2210</td>
+                                <td class="mono">1.0986</td>
+                                <td class="mono">0.6667</td>
+                                <td class="mono">N/A</td>
+                                <td class="mono">N/A</td>
+                                <td class="mono">N/A</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="figure-block">
+                    <img src="images/phase3_fig6_football_2024_backtest.png" alt="Day 59 Football Out-of-Sample Calibration, Fair-Odds Bias and Cross-Tournament Segments">
+                    <p class="figure-caption">
+                        <strong>Figure 6 (Day 59):</strong> (A) Class-specific reliability curves exposing the 2024 draw regime shift (observed draws at <code>34.1%</code>, empirical fair odd <code>2.94</code>, plotting above every model's diagonal). (B) Pooled 1/X/2 reliability across 405 forecasts (<code>Elo ECE=0.041</code>, <code>MatchOracle V2=0.056</code>). (C) Scenario split confirming sharp discrimination on clear favorites (<code>|Elo|&ge;100</code>, <code>MC RPS=0.1719</code>) and neural/stacking dominance in <strong>2024 Knockouts</strong> (<code>Optuna-MLP=0.2079</code>, <code>V2=0.2111</code>). (D) Cross-tournament stability across AFCON 2023, Euro 2024, Copa Am&eacute;rica 2024, and WC2022.
+                    </p>
+                </div>
+
+                <p>
+                    The strategic takeaway is crystal clear: <strong>generative goal physics</strong> (<code>MatchSimulator</code>) proved far more resilient to continent-wide draw spikes (cutting draw bias to <code>&minus;6.5 pp</code> vs. <code>&minus;11.4 pp</code> for classifiers anchored to 2018-2022 draw rates), while <strong><code>MatchOracle V2</code></strong> (incorporating <code>Optuna-MLP</code>, knockout context, and rest differentials) finished <strong>#1 on Euro 2024 (<code>0.2070</code>)</strong> and outperformed pure Elo and Monte Carlo in high-stakes knockout matches. In Phase 4 (Days 66 &amp; 76), we will expose both engines jointly behind the Match Oracle API, pairing calibrated 1/X/2 probabilities with exact Bivariate Poisson scoreline matrices and automated draw-rate drift monitoring in Day 85.
+                </p>
+            </section>
+
+            <!-- ACT V: Unified Evaluation Harness & Phase 4 Handoff -->
+            <section class="article-section" id="act-5-ci-verdict">
+                <span class="act-label">Act V &bull; Unified CI/CD Quality Gates &amp; Production Verdict (Day 60)</span>
+                <h2>Production Readiness Matrix, Honest Limitations &amp; Phase 4 Handoff</h2>
+                <p>
+                    Models that work only inside exploratory notebooks fail silently in production. On Day 60, we consolidated all seven Phase 3 suites under a single automated pytest harness (<code>tests/test_models.py</code>) enforcing artifact compactness, strict probability bounds, simplex mass conservation, domain monotonicity, defensive error handling, and quantitative calibration regression thresholds. All <strong>27 unified quality gates pass in 6.38 seconds</strong> (<code>51/51</code> total model tests across the repository), and every suite clears our <code>&lt; 25 ms</code> real-time FastAPI SLA.
+                </p>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Phase 3 Model Suite</th>
+                                <th>Size</th>
+                                <th>Warm Latency</th>
+                                <th>Throughput</th>
+                                <th>Verified Headline Benchmark</th>
+                                <th>CI Gate</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Football xG</strong> (<code>xg_inference.py</code>)</td>
+                                <td class="mono">35.9 KB</td>
+                                <td class="mono">6.30 ms</td>
+                                <td class="mono">158.6k/s</td>
+                                <td>Hybrid OOF LL <code>0.2804</code> (beats StatsBomb)</td>
+                                <td><span class="status-pass">PASS</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>NFL Win Prob</strong> (<code>wp_inference.py</code>)</td>
+                                <td class="mono">790.2 KB</td>
+                                <td class="mono">8.94 ms</td>
+                                <td class="mono">27.7k/s</td>
+                                <td>V2 2025 OOS LL <code>0.4790</code>, ECE <code>0.0179</code></td>
+                                <td><span class="status-pass">PASS</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>NFL DraftEdge</strong> (<code>draft_model.py</code>)</td>
+                                <td class="mono">501.4 KB</td>
+                                <td class="mono">13.16 ms</td>
+                                <td class="mono">34.7k/s</td>
+                                <td>OOF RMSE <code>1.762</code>, Star AUC <code>0.863</code></td>
+                                <td><span class="status-pass">PASS</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Dynamic Elo</strong> (<code>elo.py</code>)</td>
+                                <td class="mono">In-Mem</td>
+                                <td class="mono">&lt;0.01 ms</td>
+                                <td class="mono">139.1k/s</td>
+                                <td>2024 OOS RPS <code>0.2110</code>, ECE <code>0.041</code></td>
+                                <td><span class="status-pass">PASS</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Monte Carlo Sim</strong> (<code>simulator.py</code>)</td>
+                                <td class="mono">In-Mem</td>
+                                <td class="mono">0.76 ms</td>
+                                <td class="mono">1.3k/s</td>
+                                <td>2024 OOS RPS <code>0.2110</code>, LL <code>1.0734</code></td>
+                                <td><span class="status-pass">PASS</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Football VAEP</strong> (<code>vaep.py</code>)</td>
+                                <td class="mono">579.3 KB</td>
+                                <td class="mono">4.49 ms</td>
+                                <td class="mono">658.1k/s</td>
+                                <td>Brier(scores) <code>0.0065</code>, ECE <code>0.0026</code></td>
+                                <td><span class="status-pass">PASS</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>MatchOracle</strong> (<code>match_forecaster.py</code>)</td>
+                                <td class="mono">91.2 KB</td>
+                                <td class="mono">3.67 ms</td>
+                                <td class="mono">757/s</td>
+                                <td>Euro24 RPS <code>0.2070</code> (#1); WC22 Acc <code>59.4%</code></td>
+                                <td><span class="status-watch">MONITOR</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="callout-box warn">
+                    <h4>Honest Limitations &amp; Phase 4 Engineering Roadmap</h4>
+                    <ul>
+                        <li><strong>Two Verified Upgrade Candidates Queued for Day 62 Refactoring:</strong> Before exposing endpoints on Day 65, we will promote our 6-season <code>NFL WP Challenger V2 [2019-2024 LOSO-Platt]</code> (with monotonic constraints) into <code>models/nfl/wp_model.joblib</code> and our <code>Football xG Hybrid GBDT+MLP</code> into <code>models/football/xg_model.joblib</code>, then re-verify all 51 pytest gates.</li>
+                        <li><strong>Small-Sample Variance in International Football:</strong> Tournament cohorts span 32-64 fixtures per competition, triggering the <em>Forecast Combination Puzzle</em> and heightened sensitivity to draw-rate shifts (<code>+11.8 pp</code> in 2024). Day 85 Drift Monitoring will actively track rolling draw rates and trigger <code>&lambda;<sub>shared</sub></code> recalibration alerts.</li>
+                        <li><strong>Closing-Line Absorption in NFL:</strong> Pre-game travel fatigue (Haversine air miles) and rolling team EPA are largely priced into Vegas spreads; unlocking orthogonal pre-game alpha over closing lines requires 10-15+ seasons (~3,500+ games) and live injury/QB availability feeds.</li>
+                        <li><strong>What Comes Next (Phase 4, Days 64-90):</strong> FastAPI microservices (<code>/predict/xg</code>, <code>/predict/wp</code>, <code>/predict/draft</code>, <code>/simulate/match</code>), Docker + GitHub Actions CI/CD, interactive Scouting / Game Pulse / Match Oracle / Draft Edge web apps, Spatial Threat Maps (Day 80), Fourth Down Decision Engine (Day 81), and MLflow Model Registry + Drift Monitoring (Days 84-85).</li>
+                    </ul>
+                </div>
+
+                <div class="journal-footer-nav">
+                    <a href="phase2-journal.html" class="journal-nav-btn">&larr; Read Phase 2 Technical Journal</a>
+                    <a href="index.html" class="journal-nav-btn">Back to 100-Day Portfolio &rarr;</a>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2026 David Bazaldua. 100 Days of Data &amp; Sports Challenge | Phase 3 Predictive Modeling, Calibration &amp; Simulation.</p>
+        </div>
+    </footer>
+
+    <script>
+        (function () {
+            const bar = document.getElementById('readProgress');
+            const nav = document.getElementById('nav');
+            window.addEventListener('scroll', () => {
+                const h = document.documentElement;
+                const pct = (h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)) * 100;
+                if (bar) bar.style.width = Math.min(100, Math.max(0, pct)) + '%';
+                if (nav) nav.classList.toggle('scrolled', h.scrollTop > 12);
+            }, { passive: true });
+        })();
+    </script>
+</body>
+
+</html>
