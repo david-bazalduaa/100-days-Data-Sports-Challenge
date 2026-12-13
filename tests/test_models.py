@@ -259,11 +259,14 @@ def test_xg_physical_distance_monotonicity(xg_sample_df: pd.DataFrame) -> None:
     far_wide["shot_y"] = 18.0
 
     preds = xg_inference.predict_xg(pd.DataFrame([close_central, far_wide]))
-    assert preds[0] > preds[1], f"Expected close central xG ({preds[0]:.3f}) > far wide xG ({preds[1]:.3f})"
+    assert preds[0] > preds[1], (
+        f"Expected close central xG ({preds[0]:.3f}) > far wide xG ({preds[1]:.3f})"
+    )
 
 
 def test_wp_score_and_clock_monotonicity() -> None:
     """Leading +14 must beat tied > -14, and a +7 Q4 lead grows as the clock winds down."""
+
     def _play(score_diff: float, sec_rem: float) -> dict[str, float | int]:
         return {
             "score_differential": score_diff,
@@ -490,19 +493,25 @@ def test_quality_gate_elo_2024_oos_rps_and_logloss(elo_2024_oos_df: pd.DataFrame
     metrics = match_forecaster.evaluate_1x2_predictions(y, probs, "elo_2024")
 
     assert metrics["rps"] <= 0.218, f"Elo 2024 RPS regression: {metrics['rps']:.4f} > 0.218"
-    assert metrics["log_loss"] <= 1.095, f"Elo 2024 Log-Loss regression: {metrics['log_loss']:.4f} > 1.095"
+    assert metrics["log_loss"] <= 1.095, (
+        f"Elo 2024 Log-Loss regression: {metrics['log_loss']:.4f} > 1.095"
+    )
 
 
 def test_quality_gate_simulator_2024_oos_rps_and_logloss(elo_2024_oos_df: pd.DataFrame) -> None:
     """Bivariate Poisson Monte Carlo must beat Uniform 1/3 and stay under tight 2024 RPS/LL gates."""
     y = elo_2024_oos_df["target"].to_numpy()
     sim = simulator.MatchSimulator(n_simulations=20_000, seed=42)
-    mc_df = sim.simulate_elo_batch(elo_2024_oos_df["elo_diff_pre"].to_numpy(dtype=np.float64), lambda_shared=0.20)
+    mc_df = sim.simulate_elo_batch(
+        elo_2024_oos_df["elo_diff_pre"].to_numpy(dtype=np.float64), lambda_shared=0.20
+    )
     probs = mc_df[["prob_home", "prob_draw", "prob_away"]].to_numpy(dtype=np.float64)
     metrics = match_forecaster.evaluate_1x2_predictions(y, probs, "mc_2024")
 
     assert metrics["rps"] <= 0.218, f"Monte Carlo 2024 RPS regression: {metrics['rps']:.4f} > 0.218"
-    assert metrics["log_loss"] <= 1.088, f"Monte Carlo 2024 Log-Loss regression: {metrics['log_loss']:.4f} > 1.088"
+    assert metrics["log_loss"] <= 1.088, (
+        f"Monte Carlo 2024 Log-Loss regression: {metrics['log_loss']:.4f} > 1.088"
+    )
 
 
 def test_quality_gate_match_forecaster_rps_and_logloss(
@@ -511,9 +520,83 @@ def test_quality_gate_match_forecaster_rps_and_logloss(
     """MatchOracle Forecaster must satisfy strict RPS, Log-Loss, and Brier regression gates."""
     model, df = match_forecaster_bundle
     probs = model.predict_proba(df)
-    metrics = match_forecaster.evaluate_1x2_predictions(df["target"].to_numpy(), probs, "match_forecaster")
+    metrics = match_forecaster.evaluate_1x2_predictions(
+        df["target"].to_numpy(), probs, "match_forecaster"
+    )
 
     assert metrics["rps"] <= 0.220, f"MatchForecaster RPS regression: {metrics['rps']:.4f} > 0.220"
-    assert metrics["log_loss"] <= 1.050, f"MatchForecaster Log-Loss regression: {metrics['log_loss']:.4f} > 1.050"
-    assert metrics["brier"] <= 0.620, f"MatchForecaster Brier regression: {metrics['brier']:.4f} > 0.620"
+    assert metrics["log_loss"] <= 1.050, (
+        f"MatchForecaster Log-Loss regression: {metrics['log_loss']:.4f} > 1.050"
+    )
+    assert metrics["brier"] <= 0.620, (
+        f"MatchForecaster Brier regression: {metrics['brier']:.4f} > 0.620"
+    )
 
+
+# ---------------------------------------------------------------------------
+# 5. Package-Level Interface Consistency & Similarity Engine Contracts (Day 62)
+# ---------------------------------------------------------------------------
+
+
+def test_models_package_lazy_exports_and_default_loaders() -> None:
+    """Top-level ``src.models`` exports and default-path loaders must stay consistent."""
+    import src.models as models_pkg
+
+    expected_exports = (
+        "DynamicEloRating",
+        "MatchForecaster",
+        "MatchSimulator",
+        "PlayerSimilarityEngine",
+        "SimplifiedVAEPModel",
+        "SimulationResult",
+        "predict_draft_value",
+        "predict_wp",
+        "predict_xg",
+    )
+    for name in expected_exports:
+        assert hasattr(models_pkg, name), f"Missing public export in src.models: {name}"
+
+    assert isinstance(vaep.SimplifiedVAEPModel.load(), vaep.SimplifiedVAEPModel)
+    assert isinstance(match_forecaster.MatchForecaster.load(), match_forecaster.MatchForecaster)
+    assert vaep.DEFAULT_MODEL_PATH.exists()
+    assert match_forecaster.DEFAULT_MODEL_PATH.exists()
+
+
+def test_player_similarity_engine_contract_and_defensive_checks() -> None:
+    """PlayerSimilarityEngine must enforce input validation and bounded similarity scores."""
+    from src.models import PlayerSimilarityEngine
+
+    synthetic_df = pd.DataFrame(
+        {
+            "player_id": [1, 2, 3],
+            "player_name": ["Luka Modric", "Toni Kroos", "Pedri Gonzalez"],
+            "team_name": ["Croatia", "Germany", "Spain"],
+            "primary_position": ["CM", "CM", "CM"],
+            "position_group": ["Midfielder", "Midfielder", "Midfielder"],
+            "total_minutes_played": [540.0, 480.0, 390.0],
+            "passes_completed_p90": [65.0, 72.0, 62.0],
+            "progressive_passes_p90": [8.1, 8.8, 7.5],
+            "key_passes_p90": [1.8, 2.0, 1.9],
+            "shots_p90": [1.2, 1.1, 0.9],
+            "xg_p90": [0.10, 0.08, 0.11],
+            "dribbles_completed_p90": [1.6, 0.9, 2.1],
+            "ball_recoveries_p90": [6.5, 5.8, 6.2],
+            "interceptions_p90": [1.3, 1.1, 1.0],
+            "pressures_p90": [15.0, 12.5, 16.2],
+        }
+    )
+
+    engine = PlayerSimilarityEngine(scaler_type="standard").fit(synthetic_df)
+    sim_df = engine.find_similar("Modric", top_n=2, same_position=True, min_minutes=200.0)
+    assert len(sim_df) == 2
+    assert np.isfinite(sim_df["similarity_score"].to_numpy()).all()
+    assert (sim_df["similarity_score"] >= -100.0).all() and (
+        sim_df["similarity_score"] <= 100.0
+    ).all()
+
+    with pytest.raises(ValueError, match="Unsupported scaler_type"):
+        PlayerSimilarityEngine(scaler_type="invalid")
+    with pytest.raises(ValueError, match="empty"):
+        PlayerSimilarityEngine().fit(synthetic_df.iloc[0:0])
+    with pytest.raises(ValueError, match="top_n"):
+        engine.find_similar("Modric", top_n=0)

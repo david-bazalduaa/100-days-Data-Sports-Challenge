@@ -1,6 +1,7 @@
 """Unit tests for src/validation/temporal_cv.py."""
 
 import unittest
+
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import Ridge
@@ -19,12 +20,14 @@ class TestTemporalCV(unittest.TestCase):
     def setUp(self) -> None:
         rng = np.random.default_rng(42)
         weeks = np.repeat(np.arange(1, 21), 4)
-        self.df = pd.DataFrame({
-            "week": weeks,
-            "f1": rng.normal(size=len(weeks)),
-            "f2": rng.normal(size=len(weeks)),
-            "y": rng.normal(size=len(weeks)),
-        })
+        self.df = pd.DataFrame(
+            {
+                "week": weeks,
+                "f1": rng.normal(size=len(weeks)),
+                "f2": rng.normal(size=len(weeks)),
+                "y": rng.normal(size=len(weeks)),
+            }
+        )
 
     def test_season_based_split_causality(self) -> None:
         seasons = np.repeat(np.arange(2015, 2024), 5)
@@ -69,7 +72,9 @@ class TestTemporalCV(unittest.TestCase):
         scores = cross_val_score(Ridge(), X, y, cv=cv, groups=groups, scoring="r2")
         self.assertEqual(len(scores), cv.get_n_splits(X, y, groups=groups))
 
-        gs = GridSearchCV(Ridge(), {"alpha": [0.1, 1.0]}, cv=cv, scoring="neg_root_mean_squared_error")
+        gs = GridSearchCV(
+            Ridge(), {"alpha": [0.1, 1.0]}, cv=cv, scoring="neg_root_mean_squared_error"
+        )
         gs.fit(X, y, groups=groups)
         self.assertIn(gs.best_params_["alpha"], [0.1, 1.0])
 

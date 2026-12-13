@@ -42,9 +42,7 @@ def _load_cached_artifact(resolved_path: str) -> dict[str, Any]:
     if not path.exists():
         raise FileNotFoundError(f"NFL WP model artifact not found at: {path}")
     artifact = joblib.load(path)
-    if not isinstance(artifact, dict) or not all(
-        key in artifact for key in REQUIRED_ARTIFACT_KEYS
-    ):
+    if not isinstance(artifact, dict) or not all(key in artifact for key in REQUIRED_ARTIFACT_KEYS):
         raise ValueError(f"Invalid NFL WP artifact structure at: {path}")
     return artifact
 
@@ -102,9 +100,7 @@ def prepare_wp_features(
                     f"Optional feature '{col}' contains non-numeric or infinite values."
                 )
         elif col in required_non_null and not np.isfinite(arr).all():
-            raise ValueError(
-                f"Required WP feature '{col}' contains null or non-finite values."
-            )
+            raise ValueError(f"Required WP feature '{col}' contains null or non-finite values.")
 
         if col in feature_ranges:
             lo, hi = feature_ranges[col]
@@ -127,7 +123,7 @@ def _predict_raw_drive_probs(
     n_rows = len(prepared)
     n_classes = len(artifact["drive_class_names"])
     raw_drive_probs = np.full((n_rows, n_classes), np.nan, dtype=np.float64)
-    live_mask = (prepared["is_pat_or_2pt"].to_numpy() == 0)
+    live_mask = prepared["is_pat_or_2pt"].to_numpy() == 0
 
     if live_mask.any():
         x_drive = prepared.loc[live_mask, list(artifact["drive_feature_names"])]

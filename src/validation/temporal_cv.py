@@ -7,7 +7,8 @@ data leakage in sports analytics pipelines.
 
 from __future__ import annotations
 
-from typing import Iterator
+from collections.abc import Iterator
+
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import BaseCrossValidator
@@ -66,9 +67,7 @@ class _BaseTemporalWindowSplit(BaseCrossValidator):
         unique_times = np.sort(np.unique(arr))
         return len(self._get_cutoffs(unique_times))
 
-    def split(
-        self, X, y=None, groups=None
-    ) -> Iterator[tuple[np.ndarray, np.ndarray]]:
+    def split(self, X, y=None, groups=None) -> Iterator[tuple[np.ndarray, np.ndarray]]:
         """Yield (train_idx, val_idx) ordered strictly from past to future."""
         arr = _resolve_time_groups(X, groups, self.time_col)
         unique_times = np.sort(np.unique(arr))

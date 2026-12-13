@@ -73,6 +73,7 @@ class MatchSimulator:
         max_goals: int = 8,
         seed: int | None = 42,
     ) -> None:
+        """Initialize simulator iteration count, scoreline cap, and RNG state."""
         if n_simulations < 1:
             raise ValueError(f"n_simulations must be >= 1, got {n_simulations}.")
         if max_goals < 1:
@@ -257,8 +258,12 @@ class MatchSimulator:
             raise ValueError(f"elo_weight must lie in [0.0, 1.0], got {elo_weight}.")
 
         w = float(elo_weight)
-        mu_h = w * np.asarray(mu_home_elo, dtype=np.float64) + (1.0 - w) * np.asarray(mu_home_xg, dtype=np.float64)
-        mu_a = w * np.asarray(mu_away_elo, dtype=np.float64) + (1.0 - w) * np.asarray(mu_away_xg, dtype=np.float64)
+        mu_h = w * np.asarray(mu_home_elo, dtype=np.float64) + (1.0 - w) * np.asarray(
+            mu_home_xg, dtype=np.float64
+        )
+        mu_a = w * np.asarray(mu_away_elo, dtype=np.float64) + (1.0 - w) * np.asarray(
+            mu_away_xg, dtype=np.float64
+        )
         return mu_h, mu_a
 
     def simulate_from_elo(
@@ -276,7 +281,11 @@ class MatchSimulator:
     ) -> SimulationResult:
         """Simulate one matchup from pre-match Elo ratings via Bivariate Poisson."""
         eff_scale = elo_engine.scale if elo_engine is not None else elo_scale
-        eff_hfa = 0.0 if is_neutral else (elo_engine.home_advantage if elo_engine is not None else home_advantage)
+        eff_hfa = (
+            0.0
+            if is_neutral
+            else (elo_engine.home_advantage if elo_engine is not None else home_advantage)
+        )
         eff_diff = (float(home_elo) + float(eff_hfa)) - float(away_elo)
 
         mu_h, mu_a = self.elo_to_goal_rates(

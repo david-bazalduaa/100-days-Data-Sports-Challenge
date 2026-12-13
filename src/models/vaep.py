@@ -19,6 +19,9 @@ import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from xgboost import XGBClassifier
 
+DEFAULT_MODEL_PATH: Path = (
+    Path(__file__).resolve().parents[2] / "models" / "football" / "vaep_model.joblib"
+)
 PITCH_LENGTH: float = 120.0
 PITCH_WIDTH: float = 80.0
 GOAL_X: float = 120.0
@@ -26,36 +29,42 @@ GOAL_Y: float = 40.0
 OWN_GOAL_X: float = 0.0
 OWN_GOAL_Y: float = 40.0
 
-ACTIVE_GK_TYPES: frozenset[str] = frozenset({
-    "Shot Saved",
-    "Collected",
-    "Keeper Sweeper",
-    "Punch",
-    "Save",
-    "Penalty Saved",
-    "Smother",
-    "Shot Saved to Post",
-    "Shot Saved Off Target",
-})
+ACTIVE_GK_TYPES: frozenset[str] = frozenset(
+    {
+        "Shot Saved",
+        "Collected",
+        "Keeper Sweeper",
+        "Punch",
+        "Save",
+        "Penalty Saved",
+        "Smother",
+        "Shot Saved to Post",
+        "Shot Saved Off Target",
+    }
+)
 
-SUCCESS_OUTCOMES_TACKLE_INT: frozenset[str] = frozenset({
-    "Won",
-    "Success In Play",
-    "Success Out",
-})
+SUCCESS_OUTCOMES_TACKLE_INT: frozenset[str] = frozenset(
+    {
+        "Won",
+        "Success In Play",
+        "Success Out",
+    }
+)
 
-SUCCESS_OUTCOMES_GK: frozenset[str] = frozenset({
-    "Success",
-    "In Play Safe",
-    "Touched Out",
-    "Claim",
-    "Clear",
-    "Saved Twice",
-    "Punched out",
-    "Collected Twice",
-    "Won",
-    "Success In Play",
-})
+SUCCESS_OUTCOMES_GK: frozenset[str] = frozenset(
+    {
+        "Success",
+        "In Play Safe",
+        "Touched Out",
+        "Claim",
+        "Clear",
+        "Saved Twice",
+        "Punched out",
+        "Collected Twice",
+        "Won",
+        "Success In Play",
+    }
+)
 
 ACTION_TYPE_MAP: dict[str, int] = {
     "pass": 0,
@@ -81,10 +90,9 @@ def _extract_xy(series: pd.Series) -> tuple[np.ndarray, np.ndarray]:
     xs = np.full(n, np.nan, dtype=np.float64)
     ys = np.full(n, np.nan, dtype=np.float64)
     for idx, val in enumerate(series):
-        if val is not None and not (isinstance(val, float) and np.isnan(val)):
-            if len(val) >= 2:
-                xs[idx] = float(val[0])
-                ys[idx] = float(val[1])
+        if val is not None and not (isinstance(val, float) and np.isnan(val)) and len(val) >= 2:
+            xs[idx] = float(val[0])
+            ys[idx] = float(val[1])
     return xs, ys
 
 
@@ -194,16 +202,34 @@ def convert_events_to_spadl(events_df: pd.DataFrame) -> pd.DataFrame:
 
     # Unified binary success flag (1 = action succeeded, 0 = failed/lost/conceded)
     success = np.zeros(len(df), dtype=np.int8)
-    success[action_type == "pass"] = df.loc[action_type == "pass", "pass_outcome"].isna().astype(np.int8)
+    success[action_type == "pass"] = (
+        df.loc[action_type == "pass", "pass_outcome"].isna().astype(np.int8)
+    )
     success[action_type == "carry"] = 1
-    success[action_type == "shot"] = (df.loc[action_type == "shot", "shot_outcome"] == "Goal").astype(np.int8)
-    success[action_type == "dribble"] = (df.loc[action_type == "dribble", "dribble_outcome"] == "Complete").astype(np.int8)
-    success[action_type == "tackle"] = df.loc[action_type == "tackle", "duel_outcome"].isin(SUCCESS_OUTCOMES_TACKLE_INT).astype(np.int8)
-    success[action_type == "interception"] = df.loc[action_type == "interception", "interception_outcome"].isin(SUCCESS_OUTCOMES_TACKLE_INT).astype(np.int8)
+    success[action_type == "shot"] = (
+        df.loc[action_type == "shot", "shot_outcome"] == "Goal"
+    ).astype(np.int8)
+    success[action_type == "dribble"] = (
+        df.loc[action_type == "dribble", "dribble_outcome"] == "Complete"
+    ).astype(np.int8)
+    success[action_type == "tackle"] = (
+        df.loc[action_type == "tackle", "duel_outcome"]
+        .isin(SUCCESS_OUTCOMES_TACKLE_INT)
+        .astype(np.int8)
+    )
+    success[action_type == "interception"] = (
+        df.loc[action_type == "interception", "interception_outcome"]
+        .isin(SUCCESS_OUTCOMES_TACKLE_INT)
+        .astype(np.int8)
+    )
     success[action_type == "clearance"] = 1
     success[action_type == "block"] = 1
     success[action_type == "recovery"] = 1
-    success[action_type == "keeper_action"] = df.loc[action_type == "keeper_action", "goalkeeper_outcome"].isin(SUCCESS_OUTCOMES_GK).astype(np.int8)
+    success[action_type == "keeper_action"] = (
+        df.loc[action_type == "keeper_action", "goalkeeper_outcome"]
+        .isin(SUCCESS_OUTCOMES_GK)
+        .astype(np.int8)
+    )
 
     # Extract start & end coordinates
     start_x, start_y = _extract_xy(df["location"])
@@ -232,31 +258,33 @@ def convert_events_to_spadl(events_df: pd.DataFrame) -> pd.DataFrame:
     under_pressure = df["under_pressure"].fillna(False).astype(np.int8)
     time_seconds = (df["minute"].astype(float) * 60.0) + df["second"].astype(float)
 
-    spadl = pd.DataFrame({
-        "event_id": df["id"].values,
-        "match_id": df["match_id"].values,
-        "period": df["period"].astype(np.int8).values,
-        "index": df["index"].values,
-        "time_seconds": time_seconds.values,
-        "minute": df["minute"].astype(np.int16).values,
-        "second": df["second"].astype(np.int8).values,
-        "possession": df["possession"].values,
-        "team_id": df["team_id"].values,
-        "team": df["team"].values,
-        "player_id": df["player_id"].values,
-        "player": df["player"].values,
-        "action_type": action_type,
-        "action_type_id": pd.Series(action_type).map(ACTION_TYPE_MAP).astype(np.int8).values,
-        "success": success,
-        "start_x": np.clip(start_x, 0.0, PITCH_LENGTH),
-        "start_y": np.clip(start_y, 0.0, PITCH_WIDTH),
-        "end_x": np.clip(end_x, 0.0, PITCH_LENGTH),
-        "end_y": np.clip(end_y, 0.0, PITCH_WIDTH),
-        "under_pressure": under_pressure.values,
-        "is_penalty": is_penalty,
-        "is_goal": is_goal_scored,
-        "is_own_goal": is_own_goal_flag,
-    })
+    spadl = pd.DataFrame(
+        {
+            "event_id": df["id"].values,
+            "match_id": df["match_id"].values,
+            "period": df["period"].astype(np.int8).values,
+            "index": df["index"].values,
+            "time_seconds": time_seconds.values,
+            "minute": df["minute"].astype(np.int16).values,
+            "second": df["second"].astype(np.int8).values,
+            "possession": df["possession"].values,
+            "team_id": df["team_id"].values,
+            "team": df["team"].values,
+            "player_id": df["player_id"].values,
+            "player": df["player"].values,
+            "action_type": action_type,
+            "action_type_id": pd.Series(action_type).map(ACTION_TYPE_MAP).astype(np.int8).values,
+            "success": success,
+            "start_x": np.clip(start_x, 0.0, PITCH_LENGTH),
+            "start_y": np.clip(start_y, 0.0, PITCH_WIDTH),
+            "end_x": np.clip(end_x, 0.0, PITCH_LENGTH),
+            "end_y": np.clip(end_y, 0.0, PITCH_WIDTH),
+            "under_pressure": under_pressure.values,
+            "is_penalty": is_penalty,
+            "is_goal": is_goal_scored,
+            "is_own_goal": is_own_goal_flag,
+        }
+    )
 
     return spadl.loc[valid_coords].reset_index(drop=True)
 
@@ -294,27 +322,30 @@ def build_vaep_features(actions_df: pd.DataFrame) -> pd.DataFrame:
     movement = np.hypot(dx, dy)
     goal_dist_delta = start_dist_goal - end_dist_goal  # positive = moved closer to opponent goal
 
-    feats = pd.DataFrame({
-        "action_type_id": df["action_type_id"].astype(np.int8).values,
-        "success": df["success"].astype(np.int8).values,
-        "under_pressure": df["under_pressure"].astype(np.int8).values,
-        "is_penalty": df["is_penalty"].astype(np.int8).values,
-        "period": df["period"].astype(np.int8).values,
-        "time_seconds": df["time_seconds"].astype(np.float32).values,
-        "start_x": sx,
-        "start_y": sy,
-        "end_x": ex,
-        "end_y": ey,
-        "dx": dx,
-        "dy": dy,
-        "movement": movement,
-        "start_dist_goal": start_dist_goal,
-        "start_angle_goal": start_angle_goal,
-        "end_dist_goal": end_dist_goal,
-        "end_angle_goal": end_angle_goal,
-        "end_dist_own_goal": end_dist_own_goal,
-        "goal_dist_delta": goal_dist_delta,
-    }, index=df.index)
+    feats = pd.DataFrame(
+        {
+            "action_type_id": df["action_type_id"].astype(np.int8).values,
+            "success": df["success"].astype(np.int8).values,
+            "under_pressure": df["under_pressure"].astype(np.int8).values,
+            "is_penalty": df["is_penalty"].astype(np.int8).values,
+            "period": df["period"].astype(np.int8).values,
+            "time_seconds": df["time_seconds"].astype(np.float32).values,
+            "start_x": sx,
+            "start_y": sy,
+            "end_x": ex,
+            "end_y": ey,
+            "dx": dx,
+            "dy": dy,
+            "movement": movement,
+            "start_dist_goal": start_dist_goal,
+            "start_angle_goal": start_angle_goal,
+            "end_dist_goal": end_dist_goal,
+            "end_angle_goal": end_angle_goal,
+            "end_dist_own_goal": end_dist_own_goal,
+            "goal_dist_delta": goal_dist_delta,
+        },
+        index=df.index,
+    )
 
     # Add previous 1 and 2 action context strictly within (match_id, period)
     grp = df.groupby(["match_id", "period"], sort=False)
@@ -495,14 +526,19 @@ def compute_vaep_values(
     ps = np.clip(np.asarray(p_scores, dtype=np.float64), 0.0, 1.0)
     pc = np.clip(np.asarray(p_concedes, dtype=np.float64), 0.0, 1.0)
 
-    tmp = pd.DataFrame({
-        "match_id": actions_df["match_id"].values,
-        "period": actions_df["period"].values,
-        "team_id": actions_df["team_id"].values,
-        "is_goal_event": ((actions_df["is_goal"] == 1) | (actions_df["is_own_goal"] == 1)).values,
-        "ps": ps,
-        "pc": pc,
-    }, index=actions_df.index)
+    tmp = pd.DataFrame(
+        {
+            "match_id": actions_df["match_id"].values,
+            "period": actions_df["period"].values,
+            "team_id": actions_df["team_id"].values,
+            "is_goal_event": (
+                (actions_df["is_goal"] == 1) | (actions_df["is_own_goal"] == 1)
+            ).values,
+            "ps": ps,
+            "pc": pc,
+        },
+        index=actions_df.index,
+    )
 
     grp = tmp.groupby(["match_id", "period"], sort=False)
     prev_team = grp["team_id"].shift(1).to_numpy()
@@ -520,13 +556,16 @@ def compute_vaep_values(
     defensive_value = -(pc - aligned_prev_pc)
     vaep_value = offensive_value + defensive_value
 
-    return pd.DataFrame({
-        "p_scores": ps,
-        "p_concedes": pc,
-        "offensive_value": offensive_value,
-        "defensive_value": defensive_value,
-        "vaep_value": vaep_value,
-    }, index=actions_df.index)
+    return pd.DataFrame(
+        {
+            "p_scores": ps,
+            "p_concedes": pc,
+            "offensive_value": offensive_value,
+            "defensive_value": defensive_value,
+            "vaep_value": vaep_value,
+        },
+        index=actions_df.index,
+    )
 
 
 def aggregate_player_vaep(
@@ -552,22 +591,29 @@ def aggregate_player_vaep(
         Qualified players with total and per-90 offensive, defensive, and total VAEP.
     """
     valid = valued_actions[valued_actions["player_id"].notna()].copy()
-    agg = (
-        valid.groupby("player_id", as_index=False)
-        .agg(
-            n_actions=("event_id", "count"),
-            offensive_vaep=("offensive_value", "sum"),
-            defensive_vaep=("defensive_value", "sum"),
-            total_vaep=("vaep_value", "sum"),
-            vaep_non_shot=("vaep_value", lambda s: float(s[valid.loc[s.index, "action_type"] != "shot"].sum())),
-        )
+    agg = valid.groupby("player_id", as_index=False).agg(
+        n_actions=("event_id", "count"),
+        offensive_vaep=("offensive_value", "sum"),
+        defensive_vaep=("defensive_value", "sum"),
+        total_vaep=("vaep_value", "sum"),
+        vaep_non_shot=(
+            "vaep_value",
+            lambda s: float(s[valid.loc[s.index, "action_type"] != "shot"].sum()),
+        ),
     )
 
     meta_cols = [
-        "player_id", "player_name", "team_name", "matches_played",
-        "primary_position", "position_group", "total_minutes_played",
+        "player_id",
+        "player_name",
+        "team_name",
+        "matches_played",
+        "primary_position",
+        "position_group",
+        "total_minutes_played",
     ]
-    meta = minutes_df[[c for c in meta_cols if c in minutes_df.columns]].drop_duplicates("player_id")
+    meta = minutes_df[[c for c in meta_cols if c in minutes_df.columns]].drop_duplicates(
+        "player_id"
+    )
     merged = meta.merge(agg, on="player_id", how="inner")
     merged = merged[merged["total_minutes_played"] >= min_minutes].copy()
 
@@ -576,7 +622,9 @@ def aggregate_player_vaep(
     merged["defensive_vaep_p90"] = merged["defensive_vaep"] * scale_90
     merged["vaep_p90"] = merged["total_vaep"] * scale_90
     merged["vaep_non_shot_p90"] = merged["vaep_non_shot"] * scale_90
-    merged["vaep_per_100_actions"] = merged["total_vaep"] / np.maximum(merged["n_actions"], 1) * 100.0
+    merged["vaep_per_100_actions"] = (
+        merged["total_vaep"] / np.maximum(merged["n_actions"], 1) * 100.0
+    )
     return merged.sort_values("vaep_p90", ascending=False).reset_index(drop=True)
 
 
@@ -590,6 +638,7 @@ class SimplifiedVAEPModel:
         calibrate_concedes: bool = True,
         random_state: int = 42,
     ) -> None:
+        """Initialize Simplified VAEP horizon, compute device, and calibration flags."""
         self.k = k
         self.device = resolve_xgb_device(prefer_cuda=True) if device == "auto" else device
         self.calibrate_concedes = calibrate_concedes
@@ -605,7 +654,7 @@ class SimplifiedVAEPModel:
         y_scores: np.ndarray,
         y_concedes: np.ndarray,
         oof_concedes_probs: np.ndarray | None = None,
-    ) -> "SimplifiedVAEPModel":
+    ) -> SimplifiedVAEPModel:
         """Fit scoring and conceding GBDT classifiers (plus optional Platt scaling)."""
         X_f32 = X.astype(np.float32)
         self.feature_names_ = list(X.columns)
@@ -632,6 +681,13 @@ class SimplifiedVAEPModel:
         """Return calibrated `(p_scores, p_concedes)` probability arrays."""
         if self.scores_model is None or self.concedes_model is None:
             raise RuntimeError("SimplifiedVAEPModel must be fitted before prediction.")
+        if X.empty:
+            raise ValueError(
+                "Input VAEP feature DataFrame is empty; at least one action is required."
+            )
+        missing_cols = [col for col in self.feature_names_ if col not in X.columns]
+        if missing_cols:
+            raise ValueError(f"Missing required VAEP feature columns: {missing_cols}")
         X_f32 = X[self.feature_names_].astype(np.float32)
         p_scores = self.scores_model.predict_proba(X_f32)[:, 1]
         p_concedes_raw = self.concedes_model.predict_proba(X_f32)[:, 1]
@@ -643,11 +699,19 @@ class SimplifiedVAEPModel:
             p_concedes = p_concedes_raw
         return np.clip(p_scores, 0.0, 1.0), np.clip(p_concedes, 0.0, 1.0)
 
-    def value_actions(self, actions_df: pd.DataFrame, X: pd.DataFrame | None = None) -> pd.DataFrame:
+    def value_actions(
+        self, actions_df: pd.DataFrame, X: pd.DataFrame | None = None
+    ) -> pd.DataFrame:
         """Score every SPADL action with offensive, defensive, and total VAEP deltas."""
         feats = build_vaep_features(actions_df) if X is None else X
         ps, pc = self.predict_probabilities(feats)
-        return pd.concat([actions_df.reset_index(drop=True), compute_vaep_values(actions_df, ps, pc).reset_index(drop=True)], axis=1)
+        return pd.concat(
+            [
+                actions_df.reset_index(drop=True),
+                compute_vaep_values(actions_df, ps, pc).reset_index(drop=True),
+            ],
+            axis=1,
+        )
 
     def save(self, path: str | Path) -> Path:
         """Persist fitted VAEP model artifact via joblib."""
@@ -657,11 +721,12 @@ class SimplifiedVAEPModel:
         return out_path
 
     @classmethod
-    def load(cls, path: str | Path) -> "SimplifiedVAEPModel":
+    def load(cls, path: str | Path | None = None) -> SimplifiedVAEPModel:
         """Load a persisted SimplifiedVAEPModel from disk."""
-        obj = joblib.load(Path(path))
+        target = Path(path) if path is not None else DEFAULT_MODEL_PATH
+        if not target.exists():
+            raise FileNotFoundError(f"SimplifiedVAEPModel artifact not found at: {target}")
+        obj = joblib.load(target)
         if not isinstance(obj, cls):
             raise TypeError(f"Expected SimplifiedVAEPModel, got {type(obj).__name__}.")
         return obj
-
-

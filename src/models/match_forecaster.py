@@ -11,11 +11,12 @@ families:
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Literal, Sequence
+from typing import Literal
 
 import joblib
-from lightgbm import LGBMClassifier
+import lightgbm as lgb
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
@@ -28,6 +29,9 @@ from sklearn.preprocessing import StandardScaler
 from src.models.simulator import MatchSimulator
 from src.validation.temporal_cv import ExpandingWindowSplit
 
+DEFAULT_MODEL_PATH: Path = (
+    Path(__file__).resolve().parents[2] / "models" / "football" / "match_forecaster.joblib"
+)
 OUTCOME_CLASSES: tuple[int, int, int] = (0, 1, 2)
 OUTCOME_LABELS: tuple[str, str, str] = ("1", "X", "2")
 BASE_MODEL_NAMES: tuple[str, ...] = ("elo", "montecarlo", "logistic", "lightgbm")
@@ -208,10 +212,7 @@ def load_match_stacking_dataset(
         n_missing = int(merged["elo_diff_pre"].isna().sum())
         raise ValueError(f"Causal Elo join failed for {n_missing} matches.")
 
-    merged = (
-        merged.sort_values(["match_week", "kickoff_ts", "match_id"])
-        .reset_index(drop=True)
-    )
+    merged = merged.sort_values(["match_week", "kickoff_ts", "match_id"]).reset_index(drop=True)
     return merged
 
 
@@ -251,9 +252,12 @@ def compute_monte_carlo_priors(
     mu_h_xg = np.where(
         has_xg,
         np.clip(
-            0.5 * (
+            0.5
+            * (
                 df["home_rolling_xg_for"].fillna(base_goals_per_team).to_numpy(dtype=np.float64)
-                + df["away_rolling_xg_against"].fillna(base_goals_per_team).to_numpy(dtype=np.float64)
+                + df["away_rolling_xg_against"]
+                .fillna(base_goals_per_team)
+                .to_numpy(dtype=np.float64)
             ),
             0.25,
             3.50,
@@ -263,9 +267,12 @@ def compute_monte_carlo_priors(
     mu_a_xg = np.where(
         has_xg,
         np.clip(
-            0.5 * (
+            0.5
+            * (
                 df["away_rolling_xg_for"].fillna(base_goals_per_team).to_numpy(dtype=np.float64)
-                + df["home_rolling_xg_against"].fillna(base_goals_per_team).to_numpy(dtype=np.float64)
+                + df["home_rolling_xg_against"]
+                .fillna(base_goals_per_team)
+                .to_numpy(dtype=np.float64)
             ),
             0.25,
             3.50,
@@ -317,7 +324,7 @@ def build_lightgbm_pipeline(
             ("imputer", SimpleImputer(strategy="median", keep_empty_features=True)),
             (
                 "clf",
-                LGBMClassifier(
+                lgb.LGBMClassifier(
                     objective="multiclass",
                     num_class=3,
                     n_estimators=45,
@@ -540,6 +547,7 @@ class SimplexMetaLearner:
         loss: Literal["rps", "log_loss"] = "rps",
         l2_prior_penalty: float = 0.02,
     ) -> None:
+        """Initialize simplex blender configuration and validate hyperparameters."""
         if loss not in ("rps", "log_loss"):
             raise ValueError(f"Unsupported simplex loss '{loss}'. Choose 'rps' or 'log_loss'.")
         if l2_prior_penalty < 0.0:
@@ -566,11 +574,14 @@ class SimplexMetaLearner:
         uniform_prior = np.full(n_models, 1.0 / n_models, dtype=np.float64)
 
         def objective(weights: np.ndarray) -> float:
+            """Evaluate penalized RPS or Log-Loss for candidate simplex weights."""
             blended = np.tensordot(weights, prob_stack, axes=(0, 0))
             if self.loss == "rps":
                 score = ranked_probability_score(y, blended)
             else:
-                score = float(log_loss(y, validate_probability_matrix(blended), labels=list(OUTCOME_CLASSES)))
+                score = float(
+                    log_loss(y, validate_probability_matrix(blended), labels=list(OUTCOME_CLASSES))
+                )
             reg = self.l2_prior_penalty * float(np.sum((weights - uniform_prior) ** 2))
             return score + reg
 
@@ -585,7 +596,7 @@ class SimplexMetaLearner:
         raw_w = np.clip(result.x, 0.0, 1.0)
         norm_w = raw_w / np.sum(raw_w)
         self._weight_vec = norm_w
-        self.weights_ = {m: float(w) for m, w in zip(self.model_names, norm_w)}
+        self.weights_ = {m: float(w) for m, w in zip(self.model_names, norm_w, strict=True)}
         return self
 
     def predict_proba(self, prob_dict: dict[str, np.ndarray]) -> np.ndarray:
@@ -609,12 +620,14 @@ class LogitStackMetaLearner:
         C: float = 0.25,
         random_state: int = 42,
     ) -> None:
+        """Initialize multinomial log-probability stacker hyperparameters."""
         self.model_names = tuple(model_names)
         self.C = float(C)
         self.random_state = int(random_state)
         self._clf: Pipeline | None = None
 
     def _build_meta_features(self, prob_dict: dict[str, np.ndarray]) -> np.ndarray:
+        """Stack clipped log-probabilities from each Level-0 base model horizontally."""
         blocks = [
             np.log(np.clip(validate_probability_matrix(prob_dict[m]), 1e-4, 1.0))
             for m in self.model_names
@@ -799,6 +812,7 @@ class MatchForecaster:
         mc_lambda_shared: float = 0.20,
         random_state: int = 42,
     ) -> None:
+        """Initialize temporal stacking forecaster hyperparameters and unfitted state."""
         self.feature_cols = tuple(feature_cols)
         self.meta_method = meta_method
         self.l2_prior_penalty = float(l2_prior_penalty)
@@ -891,6 +905,13 @@ class MatchForecaster:
         """Generate Level-0 1/X/2 probability matrices for each base family."""
         if not self.is_fitted_ or self.logistic_model_ is None or self.lightgbm_model_ is None:
             raise RuntimeError("MatchForecaster must be fitted before prediction.")
+        if df.empty:
+            raise ValueError("Input match DataFrame is empty; at least one match is required.")
+
+        required_cols = list(self.feature_cols) + ["elo_prob_1", "elo_prob_x", "elo_prob_2"]
+        missing_cols = [col for col in required_cols if col not in df.columns]
+        if missing_cols:
+            raise ValueError(f"Missing required MatchForecaster columns: {missing_cols}")
 
         X = df[list(self.feature_cols)]
         elo_probs = validate_probability_matrix(
@@ -933,7 +954,11 @@ class MatchForecaster:
         """Return structured match forecast table with 1/X/2 probabilities and calls."""
         probs = self.predict_proba(df)
         preds = np.argmax(probs, axis=1)
-        id_cols = [c for c in ("match_id", "match_date", "match_week", "home_team", "away_team") if c in df.columns]
+        id_cols = [
+            c
+            for c in ("match_id", "match_date", "match_week", "home_team", "away_team")
+            if c in df.columns
+        ]
         out = df[id_cols].copy().reset_index(drop=True)
         out["prob_1"] = probs[:, 0]
         out["prob_x"] = probs[:, 1]
@@ -952,10 +977,12 @@ class MatchForecaster:
         return out_path
 
     @classmethod
-    def load(cls, path: str | Path) -> MatchForecaster:
-        """Load a previously serialized MatchForecaster instance."""
-        obj = joblib.load(Path(path))
+    def load(cls, path: str | Path | None = None) -> MatchForecaster:
+        """Load a previously serialized MatchForecaster instance from disk."""
+        target = Path(path) if path is not None else DEFAULT_MODEL_PATH
+        if not target.exists():
+            raise FileNotFoundError(f"MatchForecaster artifact not found at: {target}")
+        obj = joblib.load(target)
         if not isinstance(obj, cls):
             raise TypeError(f"Expected MatchForecaster artifact, got {type(obj).__name__}.")
         return obj
-

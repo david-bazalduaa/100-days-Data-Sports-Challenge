@@ -12,7 +12,7 @@ Provides a sport-agnostic rating system supporting:
 from __future__ import annotations
 
 import math
-from typing import Sequence
+from collections.abc import Sequence
 
 import numpy as np
 import pandas as pd
@@ -52,6 +52,7 @@ class DynamicEloRating:
         autocorr_base: float = 2.2,
         autocorr_slope: float = 0.001,
     ) -> None:
+        """Initialize Elo parameters and validate numerical bounds."""
         if k_factor <= 0.0:
             raise ValueError(f"k_factor must be positive, got {k_factor}.")
         if home_advantage < 0.0:
@@ -59,9 +60,7 @@ class DynamicEloRating:
         if scale <= 0.0:
             raise ValueError(f"scale must be positive, got {scale}.")
         if not 0.0 <= season_regression <= 1.0:
-            raise ValueError(
-                f"season_regression must lie in [0.0, 1.0], got {season_regression}."
-            )
+            raise ValueError(f"season_regression must lie in [0.0, 1.0], got {season_regression}.")
         if autocorr_base <= 0.0 or autocorr_slope < 0.0:
             raise ValueError("autocorr_base must be > 0 and autocorr_slope >= 0.")
 
@@ -263,9 +262,7 @@ class DynamicEloRating:
             for team, rating in self.ratings.items()
         ]
         rankings = (
-            pd.DataFrame(records)
-            .sort_values("elo_rating", ascending=False)
-            .reset_index(drop=True)
+            pd.DataFrame(records).sort_values("elo_rating", ascending=False).reset_index(drop=True)
         )
         rankings.insert(0, "rank", np.arange(1, len(rankings) + 1, dtype=np.int64))
         return rankings

@@ -58,10 +58,12 @@ def _make_base_prospect(**overrides: object) -> dict[str, object]:
 
 def test_predict_draft_value_valid_ranges_and_tier_conservation() -> None:
     """Predictions must be finite, non-negative, simplex-normalized, and starter-consistent."""
-    prospects = pd.DataFrame([
-        _make_base_prospect(pick=5, round=1, draft_day="Day 1 (R1)"),
-        _make_base_prospect(pick=235, round=7, draft_day="Day 3 (R4-R7)"),
-    ])
+    prospects = pd.DataFrame(
+        [
+            _make_base_prospect(pick=5, round=1, draft_day="Day 1 (R1)"),
+            _make_base_prospect(pick=235, round=7, draft_day="Day 3 (R4-R7)"),
+        ]
+    )
     preds = predict_draft_value(prospects)
     assert len(preds) == 2
     assert np.isfinite(preds["pred_wav_per_yr"]).all()
@@ -74,16 +76,20 @@ def test_predict_draft_value_valid_ranges_and_tier_conservation() -> None:
     np.testing.assert_allclose(tier_sum, np.ones(2), rtol=0.0, atol=1e-9)
 
     starter_sum = (preds["prob_solid_starter"] + preds["prob_star"]).to_numpy()
-    np.testing.assert_allclose(starter_sum, preds["prob_quality_starter"].to_numpy(), rtol=0.0, atol=1e-9)
+    np.testing.assert_allclose(
+        starter_sum, preds["prob_quality_starter"].to_numpy(), rtol=0.0, atol=1e-9
+    )
     assert set(preds["most_likely_tier"]).issubset(set(RISK_TIER_NAMES))
 
 
 def test_predict_draft_value_deterministic_and_column_order_invariant() -> None:
     """Shuffled input column orders and dict vs. DataFrame calls must match identically."""
-    df = pd.DataFrame([
-        _make_base_prospect(pick=12, round=1),
-        _make_base_prospect(pick=145, round=5, draft_day="Day 3 (R4-R7)"),
-    ])
+    df = pd.DataFrame(
+        [
+            _make_base_prospect(pick=12, round=1),
+            _make_base_prospect(pick=145, round=5, draft_day="Day 3 (R4-R7)"),
+        ]
+    )
     reversed_cols = list(reversed(df.columns.tolist()))
     preds_a = predict_draft_value(df)
     preds_b = predict_draft_value(df[reversed_cols])
@@ -91,7 +97,9 @@ def test_predict_draft_value_deterministic_and_column_order_invariant() -> None:
         if col == "most_likely_tier":
             assert list(preds_a[col]) == list(preds_b[col])
         else:
-            np.testing.assert_allclose(preds_a[col].to_numpy(), preds_b[col].to_numpy(), rtol=0.0, atol=1e-12)
+            np.testing.assert_allclose(
+                preds_a[col].to_numpy(), preds_b[col].to_numpy(), rtol=0.0, atol=1e-12
+            )
 
     single = _make_base_prospect()
     pred_dict = predict_draft_value(single)
@@ -116,12 +124,16 @@ def test_draft_capital_and_relocation_team_normalization() -> None:
     oak_df = _make_base_prospect(team="OAK")
     lvr_df = _make_base_prospect(team="LVR")
     reloc = predict_draft_value([oak_df, lvr_df])
-    np.testing.assert_allclose(reloc.loc[0, "pred_wav_per_yr"], reloc.loc[1, "pred_wav_per_yr"], rtol=0.0, atol=1e-12)
+    np.testing.assert_allclose(
+        reloc.loc[0, "pred_wav_per_yr"], reloc.loc[1, "pred_wav_per_yr"], rtol=0.0, atol=1e-12
+    )
 
 
 def test_explain_prospect_and_profile_json_contract() -> None:
     """explain_prospect and predict_draft_profile must reconstruct delta and serialize cleanly to JSON."""
-    prospect = _make_base_prospect(pick=63, round=2, draft_day="Day 2 (R2-R3)", pos_group="OL", team="KAN")
+    prospect = _make_base_prospect(
+        pick=63, round=2, draft_day="Day 2 (R2-R3)", pos_group="OL", team="KAN"
+    )
     exp = explain_prospect(prospect, top_k=5)
     assert exp["residual_reconstruction_error"] < 1e-4
     assert len(exp["top_positive_drivers"]) <= 5

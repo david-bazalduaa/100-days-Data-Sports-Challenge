@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -11,8 +11,9 @@ from typing import Any
 import joblib
 import numpy as np
 import pandas as pd
-from scipy.special import logit
 import shap
+import xgboost as xgb
+from scipy.special import logit
 from sklearn.calibration import calibration_curve
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression, Ridge
@@ -26,7 +27,6 @@ from sklearn.metrics import (
 )
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
-import xgboost as xgb
 
 from src.validation.temporal_cv import SeasonBasedSplit
 
@@ -180,8 +180,14 @@ def prepare_draft_features(
 
     pick_vals = pd.to_numeric(df["pick"], errors="coerce")
     pick_lo, pick_hi = (feature_ranges or DRAFT_FEATURE_RANGES).get("pick", (1.0, 300.0))
-    if not np.isfinite(pick_vals.to_numpy(dtype=float)).all() or (pick_vals < pick_lo).any() or (pick_vals > pick_hi).any():
-        raise ValueError(f"Feature 'pick' must contain finite values within [{pick_lo}, {pick_hi}].")
+    if (
+        not np.isfinite(pick_vals.to_numpy(dtype=float)).all()
+        or (pick_vals < pick_lo).any()
+        or (pick_vals > pick_hi).any()
+    ):
+        raise ValueError(
+            f"Feature 'pick' must contain finite values within [{pick_lo}, {pick_hi}]."
+        )
 
     if "log_pick" not in df.columns:
         df["log_pick"] = np.log(pick_vals)
@@ -192,7 +198,9 @@ def prepare_draft_features(
         raw_team = df["team"] if "team" in df.columns else pd.Series("UNKNOWN", index=df.index)
         df["team_norm"] = raw_team.fillna("UNKNOWN").astype(str).replace(TEAM_NORMALIZATION_MAP)
     else:
-        df["team_norm"] = df["team_norm"].fillna("UNKNOWN").astype(str).replace(TEAM_NORMALIZATION_MAP)
+        df["team_norm"] = (
+            df["team_norm"].fillna("UNKNOWN").astype(str).replace(TEAM_NORMALIZATION_MAP)
+        )
 
     missing_cols = [col for col in ALL_MODEL_FEATURES if col not in df.columns]
     if missing_cols:
@@ -227,7 +235,12 @@ def prepare_draft_features(
     return prepared
 
 
-def _build_xgb_regressor(params: Mapping[str, Any], objective: str = "reg:squarederror", quantile_alpha: float | None = None, seed: int = 42) -> xgb.XGBRegressor:
+def _build_xgb_regressor(
+    params: Mapping[str, Any],
+    objective: str = "reg:squarederror",
+    quantile_alpha: float | None = None,
+    seed: int = 42,
+) -> xgb.XGBRegressor:
     """Construct a CPU multi-threaded XGBRegressor with categorical histogram support."""
     kwargs: dict[str, Any] = {
         **params,
@@ -291,7 +304,9 @@ def _raw_stage_predict(estimators: Mapping[str, Any], X_df: pd.DataFrame) -> dic
     raw_p10 = base + estimators["q10_model"].predict(X_df).astype(np.float64)
     raw_p90 = base + estimators["q90_model"].predict(X_df).astype(np.float64)
     raw_p10, raw_p90 = np.minimum(raw_p10, raw_p90), np.maximum(raw_p10, raw_p90)
-    raw_hit_prob = np.clip(estimators["hit_model"].predict_proba(X_df)[:, 1].astype(np.float64), 1e-6, 1.0 - 1e-6)
+    raw_hit_prob = np.clip(
+        estimators["hit_model"].predict_proba(X_df)[:, 1].astype(np.float64), 1e-6, 1.0 - 1e-6
+    )
     return {
         "base": base,
         "delta": delta,
@@ -334,7 +349,9 @@ def _apply_calibrators(
 
 def compute_binary_ece(y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 8) -> float:
     """Compute quantile-binned Expected Calibration Error for binary probabilities."""
-    pt, pp = calibration_curve(y_true, np.clip(y_prob, 1e-6, 1.0 - 1e-6), n_bins=n_bins, strategy="quantile")
+    pt, pp = calibration_curve(
+        y_true, np.clip(y_prob, 1e-6, 1.0 - 1e-6), n_bins=n_bins, strategy="quantile"
+    )
     return float(np.mean(np.abs(pt - pp)))
 
 
@@ -383,17 +400,21 @@ def _fit_conditional_tier_models(X_meta: np.ndarray, y_true: np.ndarray) -> dict
 
     bust_pipe: Pipeline | None = None
     if int(non_hit_mask.sum()) >= 30 and len(np.unique(y_bust_cond)) == 2:
-        bust_pipe = Pipeline([
-            ("sc", StandardScaler()),
-            ("lr", LogisticRegression(C=0.5, max_iter=500)),
-        ]).fit(X_meta[non_hit_mask], y_bust_cond)
+        bust_pipe = Pipeline(
+            [
+                ("sc", StandardScaler()),
+                ("lr", LogisticRegression(C=0.5, max_iter=500)),
+            ]
+        ).fit(X_meta[non_hit_mask], y_bust_cond)
 
     star_pipe: Pipeline | None = None
     if int(hit_mask.sum()) >= 30 and len(np.unique(y_star_cond)) == 2:
-        star_pipe = Pipeline([
-            ("sc", StandardScaler()),
-            ("lr", LogisticRegression(C=0.5, max_iter=500)),
-        ]).fit(X_meta[hit_mask], y_star_cond)
+        star_pipe = Pipeline(
+            [
+                ("sc", StandardScaler()),
+                ("lr", LogisticRegression(C=0.5, max_iter=500)),
+            ]
+        ).fit(X_meta[hit_mask], y_star_cond)
 
     return {
         "bust_given_non_starter": bust_pipe,
@@ -420,14 +441,22 @@ def _predict_tier_probabilities(
         if bust_model is not None:
             cond_bust = bust_model.predict_proba(X_meta)[:, 1]
         else:
-            cond_bust = np.full(n_rows, float(tier_models.get("bust_conditional_prior", 0.60)), dtype=np.float64)
+            cond_bust = np.full(
+                n_rows, float(tier_models.get("bust_conditional_prior", 0.60)), dtype=np.float64
+            )
         if star_model is not None:
             cond_star = star_model.predict_proba(X_meta)[:, 1]
         else:
-            cond_star = np.full(n_rows, float(tier_models.get("star_conditional_prior", 0.22)), dtype=np.float64)
+            cond_star = np.full(
+                n_rows, float(tier_models.get("star_conditional_prior", 0.22)), dtype=np.float64
+            )
     else:
-        cond_bust = 1.0 / (1.0 + np.exp((np.asarray(pred_wav, dtype=np.float64) - BUST_THRESHOLD) / 0.65))
-        cond_star = 1.0 / (1.0 + np.exp((STAR_THRESHOLD - np.asarray(pred_wav, dtype=np.float64)) / 1.10))
+        cond_bust = 1.0 / (
+            1.0 + np.exp((np.asarray(pred_wav, dtype=np.float64) - BUST_THRESHOLD) / 0.65)
+        )
+        cond_star = 1.0 / (
+            1.0 + np.exp((STAR_THRESHOLD - np.asarray(pred_wav, dtype=np.float64)) / 1.10)
+        )
 
     cond_bust = np.clip(np.asarray(cond_bust, dtype=np.float64), 0.0, 1.0)
     cond_star = np.clip(np.asarray(cond_star, dtype=np.float64), 0.0, 1.0)
@@ -482,7 +511,11 @@ def train_draft_model(
     prior_oof_indices: list[int] = []
     for tr_idx, va_idx in cv.split(df_sorted):
         est_fold = _fit_stage_estimators(
-            X_all.iloc[tr_idx], y_all[tr_idx], residual_params=params, hit_threshold=hit_threshold, seed=seed
+            X_all.iloc[tr_idx],
+            y_all[tr_idx],
+            residual_params=params,
+            hit_threshold=hit_threshold,
+            seed=seed,
         )
         raw_va = _raw_stage_predict(est_fold, X_all.iloc[va_idx])
 
@@ -521,7 +554,9 @@ def train_draft_model(
 
     # Fit final post-hoc calibrators on full OOF predictions (strictly out-of-sample relative to base fit)
     final_reg_cal = (
-        IsotonicRegression(y_min=0.0, increasing=True, out_of_bounds="clip").fit(oof_raw[oof_mask], y_oof)
+        IsotonicRegression(y_min=0.0, increasing=True, out_of_bounds="clip").fit(
+            oof_raw[oof_mask], y_oof
+        )
         if use_isotonic_calibrator
         else None
     )
@@ -576,13 +611,17 @@ def train_draft_model(
         "rmse": rmse_iso if use_isotonic_calibrator else rmse_clip,
         "mae": mean_absolute_error(y_oof, pred_oof_final),
         "r2": r2_score(y_oof, pred_oof_final),
-        "p10_p90_coverage": float(np.mean((y_oof >= oof_p10[oof_mask]) & (y_oof <= oof_p90[oof_mask]))),
+        "p10_p90_coverage": float(
+            np.mean((y_oof >= oof_p10[oof_mask]) & (y_oof <= oof_p90[oof_mask]))
+        ),
         "starter_brier_raw": float(brier_score_loss(y_hit_oof, oof_hit_raw[oof_mask])),
         "starter_brier": float(brier_score_loss(y_hit_oof, oof_hit_cal[oof_mask])),
         "starter_log_loss": float(log_loss(y_hit_oof, oof_hit_cal[oof_mask])),
         "starter_roc_auc": float(roc_auc_score(y_hit_oof, oof_hit_cal[oof_mask])),
         "starter_ece": compute_binary_ece(y_hit_oof, oof_hit_cal[oof_mask]),
-        "tier_multiclass_log_loss": float(log_loss(y_tier_eval, probs_tier_eval, labels=[0, 1, 2, 3])),
+        "tier_multiclass_log_loss": float(
+            log_loss(y_tier_eval, probs_tier_eval, labels=[0, 1, 2, 3])
+        ),
         "tier_multiclass_brier": compute_multiclass_brier(y_tier_eval, probs_tier_eval),
         "bust_roc_auc": float(roc_auc_score((y_tier_eval == 0).astype(int), probs_tier_eval[:, 0])),
         "bust_ece": compute_binary_ece((y_tier_eval == 0).astype(int), probs_tier_eval[:, 0]),
@@ -592,7 +631,21 @@ def train_draft_model(
 
     oof_df = df_sorted.loc[
         oof_mask,
-        ["season", "pick", "round", "pfr_player_name", "team", "position", "pos_group", "college", "age_at_draft", "has_combine_data", "w_av_clean", "eligible_seasons", "target_wav_per_yr"],
+        [
+            "season",
+            "pick",
+            "round",
+            "pfr_player_name",
+            "team",
+            "position",
+            "pos_group",
+            "college",
+            "age_at_draft",
+            "has_combine_data",
+            "w_av_clean",
+            "eligible_seasons",
+            "target_wav_per_yr",
+        ],
     ].copy()
     oof_df["capital_baseline_wav_yr"] = oof_base[oof_mask]
     oof_df["draft_edge_delta"] = oof_delta[oof_mask]
@@ -628,10 +681,12 @@ def train_draft_model(
         "metadata": {
             "model_name": "nfl_draft_edge_residual_xgb",
             "model_version": "1.1.0",
-            "trained_at_utc": datetime.now(timezone.utc).isoformat(),
+            "trained_at_utc": datetime.now(UTC).isoformat(),
             "seasons_trained": sorted(df_sorted["season"].unique().tolist()),
             "n_train_picks": int(len(df_sorted)),
-            "calibration_mode": "isotonic_clipped" if use_isotonic_calibrator else "zero_clipped_plus_oof_platt_hit",
+            "calibration_mode": "isotonic_clipped"
+            if use_isotonic_calibrator
+            else "zero_clipped_plus_oof_platt_hit",
             "oof_metrics": oof_metrics,
         },
     }
@@ -656,7 +711,11 @@ def _load_cached_artifact(resolved_path: str) -> dict[str, Any]:
         raise FileNotFoundError(f"DraftEdge model artifact not found at: {path}")
     artifact = joblib.load(path)
     if not isinstance(artifact, dict) or not set(REQUIRED_ARTIFACT_KEYS).issubset(artifact.keys()):
-        missing = sorted(set(REQUIRED_ARTIFACT_KEYS) - set(artifact.keys())) if isinstance(artifact, dict) else list(REQUIRED_ARTIFACT_KEYS)
+        missing = (
+            sorted(set(REQUIRED_ARTIFACT_KEYS) - set(artifact.keys()))
+            if isinstance(artifact, dict)
+            else list(REQUIRED_ARTIFACT_KEYS)
+        )
         raise ValueError(f"Invalid DraftEdge artifact structure at {path}; missing keys: {missing}")
     return artifact
 
@@ -698,7 +757,8 @@ def get_draft_model_metadata(model_path: str | Path | None = None) -> dict[str, 
             )
         ),
         "has_tier_models": "tier_models" in artifact and artifact["tier_models"] is not None,
-        "has_feature_ranges": "feature_ranges" in artifact and artifact["feature_ranges"] is not None,
+        "has_feature_ranges": "feature_ranges" in artifact
+        and artifact["feature_ranges"] is not None,
     }
 
 
@@ -714,7 +774,9 @@ def predict_draft_value(
         feature_ranges=artifact.get("feature_ranges"),
     )
     raw_out = _raw_stage_predict(artifact, prepared)
-    cal_out = _apply_calibrators(raw_out, artifact.get("reg_calibrator"), artifact.get("hit_calibrator"))
+    cal_out = _apply_calibrators(
+        raw_out, artifact.get("reg_calibrator"), artifact.get("hit_calibrator")
+    )
     tier_out = _predict_tier_probabilities(
         cal_out["pred_wav_per_yr"],
         cal_out["pred_p10"],
@@ -776,11 +838,13 @@ def _extract_single_prospect_shap(
     ]
 
     top_positive = [
-        item for item in sorted(drivers, key=lambda d: float(d["shap_value"]), reverse=True)
+        item
+        for item in sorted(drivers, key=lambda d: float(d["shap_value"]), reverse=True)
         if float(item["shap_value"]) > 0.0
     ][:top_k]
     top_negative = [
-        item for item in sorted(drivers, key=lambda d: float(d["shap_value"]))
+        item
+        for item in sorted(drivers, key=lambda d: float(d["shap_value"]))
         if float(item["shap_value"]) < 0.0
     ][:top_k]
 
@@ -822,8 +886,12 @@ def explain_prospect(
         )
 
     raw_out = _raw_stage_predict(artifact, prepared)
-    cal_out = _apply_calibrators(raw_out, artifact.get("reg_calibrator"), artifact.get("hit_calibrator"))
-    return _extract_single_prospect_shap(artifact, prepared, raw_out, cal_out, model_path, top_k_int)
+    cal_out = _apply_calibrators(
+        raw_out, artifact.get("reg_calibrator"), artifact.get("hit_calibrator")
+    )
+    return _extract_single_prospect_shap(
+        artifact, prepared, raw_out, cal_out, model_path, top_k_int
+    )
 
 
 def classify_scouting_archetype(
@@ -868,7 +936,9 @@ def predict_draft_profile(
         )
 
     raw_out = _raw_stage_predict(artifact, prepared)
-    cal_out = _apply_calibrators(raw_out, artifact.get("reg_calibrator"), artifact.get("hit_calibrator"))
+    cal_out = _apply_calibrators(
+        raw_out, artifact.get("reg_calibrator"), artifact.get("hit_calibrator")
+    )
     tier_out = _predict_tier_probabilities(
         cal_out["pred_wav_per_yr"],
         cal_out["pred_p10"],
@@ -876,7 +946,9 @@ def predict_draft_profile(
         cal_out["prob_quality_starter"],
         tier_models=artifact.get("tier_models"),
     )
-    shap_out = _extract_single_prospect_shap(artifact, prepared, raw_out, cal_out, model_path, top_k_int)
+    shap_out = _extract_single_prospect_shap(
+        artifact, prepared, raw_out, cal_out, model_path, top_k_int
+    )
 
     pred_p10 = float(cal_out["pred_p10"][0])
     pred_p90 = float(cal_out["pred_p90"][0])

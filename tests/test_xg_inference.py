@@ -43,10 +43,16 @@ def _make_base_shot(**overrides: object) -> dict[str, object]:
 
 def test_predict_xg_valid_range_and_no_nans() -> None:
     """Predictions must lie strictly in [0, 1] with finite float values."""
-    shots = pd.DataFrame([
-        _make_base_shot(distance_to_goal=6.0, shot_angle_deg=55.0, visible_angle_to_goal_deg=50.0),
-        _make_base_shot(distance_to_goal=24.0, shot_angle_deg=12.0, visible_angle_to_goal_deg=9.0),
-    ])
+    shots = pd.DataFrame(
+        [
+            _make_base_shot(
+                distance_to_goal=6.0, shot_angle_deg=55.0, visible_angle_to_goal_deg=50.0
+            ),
+            _make_base_shot(
+                distance_to_goal=24.0, shot_angle_deg=12.0, visible_angle_to_goal_deg=9.0
+            ),
+        ]
+    )
     preds = predict_xg(shots)
     assert isinstance(preds, np.ndarray)
     assert preds.shape == (2,)
@@ -93,7 +99,9 @@ def test_predict_xg_physical_monotonicity() -> None:
         under_pressure=1,
     )
     preds = predict_xg([close_central, far_wide])
-    assert preds[0] > preds[1], f"Expected close shot xG ({preds[0]:.4f}) > far shot ({preds[1]:.4f})"
+    assert preds[0] > preds[1], (
+        f"Expected close shot xG ({preds[0]:.4f}) > far shot ({preds[1]:.4f})"
+    )
 
 
 def test_predict_xg_allows_optional_assist_nan() -> None:
