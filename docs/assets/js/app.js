@@ -107,8 +107,8 @@ const PROGRESS_DATA = [
     { day: 100, phase: 5, objective: "Public Launch and v1.0.0" }
 ];
 
-// ── LocalStorage helpers ──
-const DEFAULT_COMPLETED_DAYS = Array.from({ length: 36 }, (_, i) => i + 1);
+// LocalStorage helpers
+const DEFAULT_COMPLETED_DAYS = Array.from({ length: 63 }, (_, i) => i + 1);
 
 function getCompletedDays() {
     try {
