@@ -1,0 +1,2175 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Unified Sports Analytics Inference API",
+    "description": "Production REST API serving calibrated Football xG, NFL Two-Stage Win Probability, NFL DraftEdge talent valuation, Bivariate Poisson Match Simulation (Top 5 Europe + Liga MX), and FootballScout player similarity.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Health Check",
+        "description": "Return service liveness and loaded model count.",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "List Models",
+        "description": "Return registered model suite metadata and readiness.",
+        "operationId": "list_models_api_v1_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsRegistryResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/predict/xg": {
+      "post": {
+        "tags": [
+          "Football"
+        ],
+        "summary": "Predict Xg Route",
+        "description": "Predict calibrated expected goals (xG) for one or more shots.",
+        "operationId": "predict_xg_route_api_v1_predict_xg_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/XGPredictionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XGPredictionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Domain validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Schema validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected inference error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/predict/wp": {
+      "post": {
+        "tags": [
+          "NFL"
+        ],
+        "summary": "Predict Wp Route",
+        "description": "Predict calibrated NFL Win Probability and Drive Outcomes from raw game state.",
+        "operationId": "predict_wp_route_api_v1_predict_wp_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WPPredictionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WPPredictionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Domain validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Schema validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected inference error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/predict/draft": {
+      "post": {
+        "tags": [
+          "NFL"
+        ],
+        "summary": "Predict Draft Route",
+        "description": "Predict NFL DraftEdge career wAV/yr, surplus, P10/P90 bands, and risk tiers.",
+        "operationId": "predict_draft_route_api_v1_predict_draft_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftPredictionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftPredictionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Domain validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Schema validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected inference error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/simulate/match": {
+      "post": {
+        "tags": [
+          "Football"
+        ],
+        "summary": "Simulate Match Route",
+        "description": "Simulate 1/X/2 probabilities, fair odds, and scorelines via Bivariate Poisson Monte Carlo.",
+        "operationId": "simulate_match_route_api_v1_simulate_match_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchSimulationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchSimulationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Domain validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Schema validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected inference error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scouting/similar": {
+      "post": {
+        "tags": [
+          "Football"
+        ],
+        "summary": "Scouting Similar Route",
+        "description": "Search stylistically similar tactical replacement candidates.",
+        "operationId": "scouting_similar_route_api_v1_scouting_similar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScoutingSimilarRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoutingSimilarResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Domain validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Schema validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected inference error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "APIErrorDetail": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field",
+            "description": "Dot-separated path to the offending input field."
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Human-readable validation or domain error message."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "field",
+          "reason"
+        ],
+        "title": "APIErrorDetail",
+        "description": "Granular field-level error record for structured 4xx/5xx responses."
+      },
+      "APIErrorResponse": {
+        "properties": {
+          "error_code": {
+            "type": "string",
+            "title": "Error Code",
+            "description": "Stable machine-readable error code."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Concise summary of the request or server failure."
+          },
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/APIErrorDetail"
+            },
+            "type": "array",
+            "title": "Details"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "error_code",
+          "message"
+        ],
+        "title": "APIErrorResponse",
+        "description": "Uniform error envelope returned across all API endpoints."
+      },
+      "DraftPredictionRequest": {
+        "properties": {
+          "prospects": {
+            "items": {
+              "$ref": "#/components/schemas/DraftProspectInput"
+            },
+            "type": "array",
+            "maxItems": 256,
+            "minItems": 1,
+            "title": "Prospects"
+          },
+          "include_shap": {
+            "type": "boolean",
+            "title": "Include Shap",
+            "description": "Attach top SHAP feature drivers per prospect.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "prospects"
+        ],
+        "title": "DraftPredictionRequest",
+        "description": "Batch request envelope for POST /api/v1/predict/draft."
+      },
+      "DraftPredictionResponse": {
+        "properties": {
+          "predictions": {
+            "items": {
+              "$ref": "#/components/schemas/DraftProspectPrediction"
+            },
+            "type": "array",
+            "title": "Predictions"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/InferenceMetadata"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "predictions",
+          "metadata"
+        ],
+        "title": "DraftPredictionResponse",
+        "description": "Response payload returned by POST /api/v1/predict/draft."
+      },
+      "DraftProspectInput": {
+        "properties": {
+          "pick": {
+            "type": "integer",
+            "maximum": 300.0,
+            "minimum": 1.0,
+            "title": "Pick",
+            "description": "Overall draft selection number."
+          },
+          "round": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 7.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round",
+            "description": "Draft round (inferred from pick if omitted)."
+          },
+          "pos_group": {
+            "type": "string",
+            "enum": [
+              "QB",
+              "RB",
+              "WR",
+              "TE",
+              "OL",
+              "DL",
+              "EDGE",
+              "LB",
+              "DB",
+              "ST",
+              "UNKNOWN"
+            ],
+            "title": "Pos Group",
+            "description": "Standardized NFL positional group."
+          },
+          "age_at_draft": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 32.0,
+                "minimum": 18.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age At Draft"
+          },
+          "team": {
+            "type": "string",
+            "maxLength": 12,
+            "minLength": 2,
+            "title": "Team",
+            "default": "UNKNOWN"
+          },
+          "conference_group": {
+            "type": "string",
+            "enum": [
+              "ACC",
+              "Big 12",
+              "Big Ten",
+              "G5 / FCS / Other",
+              "Notre Dame",
+              "Pac-12",
+              "SEC",
+              "UNKNOWN"
+            ],
+            "title": "Conference Group",
+            "default": "UNKNOWN"
+          },
+          "school_tier": {
+            "type": "string",
+            "enum": [
+              "NFL Factory",
+              "Mid-Tier Pipeline",
+              "Developmental / Small",
+              "UNKNOWN"
+            ],
+            "title": "School Tier",
+            "default": "UNKNOWN"
+          },
+          "is_power5": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Is Power5",
+            "default": 0
+          },
+          "conference_strength": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Conference Strength",
+            "default": 1.0
+          },
+          "school_prior_picks_rate": {
+            "type": "number",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "School Prior Picks Rate",
+            "default": 1.0
+          },
+          "combine_drills_completed": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 8.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Combine Drills Completed"
+          },
+          "ht_inches_z": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 8.0,
+                "minimum": -8.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ht Inches Z"
+          },
+          "wt_z": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 8.0,
+                "minimum": -8.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wt Z"
+          },
+          "forty_z": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 8.0,
+                "minimum": -8.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forty Z"
+          },
+          "vertical_z": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 8.0,
+                "minimum": -8.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vertical Z"
+          },
+          "broad_jump_z": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 8.0,
+                "minimum": -8.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Broad Jump Z"
+          },
+          "bench_z": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 8.0,
+                "minimum": -8.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bench Z"
+          },
+          "cone_z": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 8.0,
+                "minimum": -8.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cone Z"
+          },
+          "shuttle_z": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 8.0,
+                "minimum": -8.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shuttle Z"
+          },
+          "speed_score_z": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 8.0,
+                "minimum": -8.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speed Score Z"
+          },
+          "explosiveness_z": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 8.0,
+                "minimum": -8.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explosiveness Z"
+          },
+          "agility_z": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 8.0,
+                "minimum": -8.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agility Z"
+          },
+          "athletic_composite_z": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 8.0,
+                "minimum": -8.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Athletic Composite Z"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pick",
+          "pos_group"
+        ],
+        "title": "DraftProspectInput",
+        "description": "Prospect input payload aligned with draft_model.predict_draft_value().",
+        "examples": [
+          {
+            "age_at_draft": 21.2,
+            "conference_group": "SEC",
+            "forty_z": 1.1,
+            "is_power5": 1,
+            "pick": 15,
+            "pos_group": "WR",
+            "school_tier": "NFL Factory"
+          }
+        ]
+      },
+      "DraftProspectPrediction": {
+        "properties": {
+          "prospect_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Prospect Index"
+          },
+          "pred_wav_per_yr": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Pred Wav Per Yr"
+          },
+          "capital_baseline_wav_yr": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Capital Baseline Wav Yr"
+          },
+          "draft_edge_delta": {
+            "type": "number",
+            "title": "Draft Edge Delta"
+          },
+          "pred_p10": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Pred P10"
+          },
+          "pred_p90": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Pred P90"
+          },
+          "prob_quality_starter": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Prob Quality Starter"
+          },
+          "most_likely_tier": {
+            "type": "string",
+            "enum": [
+              "Bust",
+              "Backup/Depth",
+              "Solid Starter",
+              "Star"
+            ],
+            "title": "Most Likely Tier"
+          },
+          "risk_tiers": {
+            "$ref": "#/components/schemas/DraftRiskTiers"
+          },
+          "top_drivers": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Drivers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "prospect_index",
+          "pred_wav_per_yr",
+          "capital_baseline_wav_yr",
+          "draft_edge_delta",
+          "pred_p10",
+          "pred_p90",
+          "prob_quality_starter",
+          "most_likely_tier",
+          "risk_tiers"
+        ],
+        "title": "DraftProspectPrediction",
+        "description": "Calibrated DraftEdge valuation, uncertainty band, and risk profile."
+      },
+      "DraftRiskTiers": {
+        "properties": {
+          "bust": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Bust"
+          },
+          "backup": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Backup"
+          },
+          "solid_starter": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Solid Starter"
+          },
+          "star": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Star"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "bust",
+          "backup",
+          "solid_starter",
+          "star"
+        ],
+        "title": "DraftRiskTiers",
+        "description": "Calibrated four-class NFL career outcome probabilities summing to 1.0."
+      },
+      "DriveOutcomeProbabilities": {
+        "properties": {
+          "touchdown": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Touchdown"
+          },
+          "field_goal": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Field Goal"
+          },
+          "punt": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Punt"
+          },
+          "turnover_or_fail": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Turnover Or Fail"
+          },
+          "end_of_half": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "End Of Half"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "touchdown",
+          "field_goal",
+          "punt",
+          "turnover_or_fail",
+          "end_of_half"
+        ],
+        "title": "DriveOutcomeProbabilities",
+        "description": "Calibrated 5-class NFL drive outcome distribution summing to 1.0."
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded"
+            ],
+            "title": "Status",
+            "default": "ok"
+          },
+          "api_version": {
+            "type": "string",
+            "title": "Api Version",
+            "default": "1.0.0"
+          },
+          "models_loaded": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Models Loaded"
+          },
+          "timestamp_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp Utc"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "models_loaded"
+        ],
+        "title": "HealthResponse",
+        "description": "Service health payload returned by GET /health.",
+        "examples": [
+          {
+            "api_version": "1.0.0",
+            "models_loaded": 5,
+            "status": "ok",
+            "timestamp_utc": "2026-12-15T19:00:00Z"
+          }
+        ]
+      },
+      "InferenceMetadata": {
+        "properties": {
+          "model_name": {
+            "type": "string",
+            "minLength": 2,
+            "title": "Model Name",
+            "description": "Canonical model suite identifier."
+          },
+          "model_version": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Model Version",
+            "description": "Semantic version of the serving artifact."
+          },
+          "latency_ms": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Latency Ms",
+            "description": "Server-side inference runtime in milliseconds."
+          },
+          "timestamp_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp Utc",
+            "description": "UTC timestamp when inference completed."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model_name",
+          "model_version",
+          "latency_ms"
+        ],
+        "title": "InferenceMetadata",
+        "description": "Standard execution telemetry attached to every prediction response."
+      },
+      "MatchSimulationRequest": {
+        "properties": {
+          "home_team": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Home Team"
+          },
+          "away_team": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Away Team"
+          },
+          "league": {
+            "type": "string",
+            "enum": [
+              "premier_league",
+              "la_liga",
+              "serie_a",
+              "bundesliga",
+              "ligue_1",
+              "liga_mx",
+              "international"
+            ],
+            "title": "League",
+            "default": "international"
+          },
+          "mu_home": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 6.0,
+                "exclusiveMinimum": 0.05
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mu Home",
+            "description": "Direct home expected goals."
+          },
+          "mu_away": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 6.0,
+                "exclusiveMinimum": 0.05
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mu Away",
+            "description": "Direct away expected goals."
+          },
+          "home_elo": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 2600.0,
+                "minimum": 800.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Elo",
+            "description": "Pre-match home Elo rating."
+          },
+          "away_elo": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 2600.0,
+                "minimum": 800.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Away Elo",
+            "description": "Pre-match away Elo rating."
+          },
+          "is_neutral": {
+            "type": "boolean",
+            "title": "Is Neutral",
+            "description": "Disable home-field advantage on neutral grounds.",
+            "default": false
+          },
+          "lambda_shared": {
+            "type": "number",
+            "maximum": 0.6,
+            "minimum": 0.0,
+            "title": "Lambda Shared",
+            "description": "Bivariate Poisson shared tempo covariance.",
+            "default": 0.2
+          },
+          "n_simulations": {
+            "type": "integer",
+            "maximum": 50000.0,
+            "minimum": 100.0,
+            "title": "N Simulations",
+            "description": "Monte Carlo trajectories.",
+            "default": 10000
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed",
+            "default": 42
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "home_team",
+          "away_team"
+        ],
+        "title": "MatchSimulationRequest",
+        "description": "Request payload for POST /api/v1/simulate/match supporting goal-rate or Elo mode.",
+        "examples": [
+          {
+            "away_elo": 1635.0,
+            "away_team": "Monterrey",
+            "home_elo": 1680.0,
+            "home_team": "Club America",
+            "is_neutral": false,
+            "lambda_shared": 0.2,
+            "league": "liga_mx",
+            "n_simulations": 10000,
+            "seed": 42
+          }
+        ]
+      },
+      "MatchSimulationResponse": {
+        "properties": {
+          "home_team": {
+            "type": "string",
+            "title": "Home Team"
+          },
+          "away_team": {
+            "type": "string",
+            "title": "Away Team"
+          },
+          "league": {
+            "type": "string",
+            "enum": [
+              "premier_league",
+              "la_liga",
+              "serie_a",
+              "bundesliga",
+              "ligue_1",
+              "liga_mx",
+              "international"
+            ],
+            "title": "League"
+          },
+          "prob_home": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Prob Home"
+          },
+          "prob_draw": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Prob Draw"
+          },
+          "prob_away": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Prob Away"
+          },
+          "fair_odds_home": {
+            "type": "number",
+            "exclusiveMinimum": 1.0,
+            "title": "Fair Odds Home"
+          },
+          "fair_odds_draw": {
+            "type": "number",
+            "exclusiveMinimum": 1.0,
+            "title": "Fair Odds Draw"
+          },
+          "fair_odds_away": {
+            "type": "number",
+            "exclusiveMinimum": 1.0,
+            "title": "Fair Odds Away"
+          },
+          "expected_home_goals": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Expected Home Goals"
+          },
+          "expected_away_goals": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Expected Away Goals"
+          },
+          "prob_over_25": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Prob Over 25"
+          },
+          "prob_btts": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Prob Btts"
+          },
+          "top_scorelines": {
+            "items": {
+              "$ref": "#/components/schemas/ScorelineProbability"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Top Scorelines"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/InferenceMetadata"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "home_team",
+          "away_team",
+          "league",
+          "prob_home",
+          "prob_draw",
+          "prob_away",
+          "fair_odds_home",
+          "fair_odds_draw",
+          "fair_odds_away",
+          "expected_home_goals",
+          "expected_away_goals",
+          "prob_over_25",
+          "prob_btts",
+          "top_scorelines",
+          "metadata"
+        ],
+        "title": "MatchSimulationResponse",
+        "description": "Calibrated 1/X/2, fair odds, totals, and top scorelines from MatchSimulator."
+      },
+      "ModelStatusItem": {
+        "properties": {
+          "suite": {
+            "type": "string",
+            "enum": [
+              "football_xg",
+              "nfl_wp",
+              "nfl_draft",
+              "match_simulator",
+              "football_scout"
+            ],
+            "title": "Suite"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "degraded",
+              "unavailable"
+            ],
+            "title": "Status"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Version"
+          },
+          "artifact_kb": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artifact Kb"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "suite",
+          "status",
+          "version"
+        ],
+        "title": "ModelStatusItem",
+        "description": "Runtime status entry for a single registered inference suite."
+      },
+      "ModelsRegistryResponse": {
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "title": "Api Version",
+            "default": "1.0.0"
+          },
+          "total_suites": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Suites"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelStatusItem"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "total_suites",
+          "models"
+        ],
+        "title": "ModelsRegistryResponse",
+        "description": "Inventory response returned by GET /api/v1/models."
+      },
+      "NFLPlayState": {
+        "properties": {
+          "score_differential": {
+            "type": "number",
+            "maximum": 70.0,
+            "minimum": -70.0,
+            "title": "Score Differential",
+            "description": "Possession team score minus opponent score."
+          },
+          "game_seconds_remaining": {
+            "type": "number",
+            "maximum": 3600.0,
+            "minimum": 0.0,
+            "title": "Game Seconds Remaining"
+          },
+          "half_seconds_remaining": {
+            "type": "number",
+            "maximum": 1800.0,
+            "minimum": 0.0,
+            "title": "Half Seconds Remaining"
+          },
+          "yardline_100": {
+            "type": "number",
+            "maximum": 99.0,
+            "minimum": 1.0,
+            "title": "Yardline 100",
+            "description": "Yards from opponent end zone."
+          },
+          "down": {
+            "type": "integer",
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Down",
+            "description": "Down 1-4 for scrimmage plays; 0 only for PAT/2-pt."
+          },
+          "ydstogo": {
+            "type": "number",
+            "maximum": 99.0,
+            "minimum": 0.0,
+            "title": "Ydstogo"
+          },
+          "posteam_timeouts_remaining": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Posteam Timeouts Remaining",
+            "default": 3
+          },
+          "defteam_timeouts_remaining": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Defteam Timeouts Remaining",
+            "default": 3
+          },
+          "receive_2h_ko": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Receive 2H Ko",
+            "default": 0
+          },
+          "is_home_posteam": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Is Home Posteam",
+            "default": 1
+          },
+          "is_pat_or_2pt": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Is Pat Or 2Pt",
+            "default": 0
+          },
+          "posteam_spread": {
+            "type": "number",
+            "maximum": 35.0,
+            "minimum": -35.0,
+            "title": "Posteam Spread",
+            "description": "Pre-game point spread favoring posteam (+ favored).",
+            "default": 0.0
+          },
+          "total_line": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": 20.0,
+            "title": "Total Line",
+            "description": "Pre-game Vegas over/under total.",
+            "default": 45.5
+          },
+          "div_game": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Div Game",
+            "default": 0
+          },
+          "is_defending_sb_champ": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Is Defending Sb Champ",
+            "default": 0
+          },
+          "is_dome": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Is Dome",
+            "default": 0
+          },
+          "is_precipitation": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Is Precipitation",
+            "default": 0
+          },
+          "temp_f": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 120.0,
+                "minimum": -30.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp F",
+            "description": "Outdoor temperature (F); null for domes."
+          },
+          "wind_mph": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 80.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wind Mph",
+            "description": "Outdoor wind speed (mph); null for domes."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "score_differential",
+          "game_seconds_remaining",
+          "half_seconds_remaining",
+          "yardline_100",
+          "down",
+          "ydstogo"
+        ],
+        "title": "NFLPlayState",
+        "description": "Raw pre-snap NFL game state; engineered ratios are computed server-side.",
+        "examples": [
+          {
+            "down": 3,
+            "game_seconds_remaining": 140.0,
+            "half_seconds_remaining": 140.0,
+            "is_dome": 1,
+            "posteam_spread": -1.5,
+            "score_differential": -3.0,
+            "total_line": 48.5,
+            "yardline_100": 32.0,
+            "ydstogo": 6.0
+          }
+        ]
+      },
+      "ScorelineProbability": {
+        "properties": {
+          "home_goals": {
+            "type": "integer",
+            "maximum": 15.0,
+            "minimum": 0.0,
+            "title": "Home Goals"
+          },
+          "away_goals": {
+            "type": "integer",
+            "maximum": 15.0,
+            "minimum": 0.0,
+            "title": "Away Goals"
+          },
+          "probability": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Probability"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "home_goals",
+          "away_goals",
+          "probability"
+        ],
+        "title": "ScorelineProbability",
+        "description": "Single exact 90-minute scoreline probability entry."
+      },
+      "ScoutingSimilarRequest": {
+        "properties": {
+          "player_name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Player Name"
+          },
+          "top_n": {
+            "type": "integer",
+            "maximum": 25.0,
+            "minimum": 1.0,
+            "title": "Top N",
+            "default": 5
+          },
+          "same_position": {
+            "type": "boolean",
+            "title": "Same Position",
+            "default": true
+          },
+          "min_minutes": {
+            "type": "number",
+            "maximum": 4500.0,
+            "minimum": 0.0,
+            "title": "Min Minutes",
+            "default": 200.0
+          },
+          "max_age": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 45.0,
+                "minimum": 16.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Age",
+            "description": "Optional recruitment age ceiling."
+          },
+          "scaler_type": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "robust"
+            ],
+            "title": "Scaler Type",
+            "default": "standard"
+          },
+          "distance_metric": {
+            "type": "string",
+            "enum": [
+              "cosine",
+              "euclidean"
+            ],
+            "title": "Distance Metric",
+            "description": "Cosine matches stylistic direction; euclidean penalizes volume magnitude gaps.",
+            "default": "cosine"
+          },
+          "metric_profile": {
+            "type": "string",
+            "enum": [
+              "balanced",
+              "progression",
+              "finishing",
+              "pressing"
+            ],
+            "title": "Metric Profile",
+            "description": "Tactical weighting preset applied to style vectors in the Day 71 backend.",
+            "default": "balanced"
+          },
+          "metric_weights": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metric Weights",
+            "description": "Optional custom non-negative per-metric weights overriding metric_profile."
+          },
+          "include_value_metrics": {
+            "type": "boolean",
+            "title": "Include Value Metrics",
+            "description": "Include Phase 3 possession-value metrics (VAEP/xG Buildup) when available.",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "player_name"
+        ],
+        "title": "ScoutingSimilarRequest",
+        "description": "Request payload for POST /api/v1/scouting/similar.",
+        "examples": [
+          {
+            "distance_metric": "cosine",
+            "include_value_metrics": true,
+            "max_age": 25,
+            "metric_profile": "progression",
+            "min_minutes": 200.0,
+            "player_name": "Luka Modric",
+            "same_position": true,
+            "top_n": 5
+          }
+        ]
+      },
+      "ScoutingSimilarResponse": {
+        "properties": {
+          "target_player": {
+            "type": "string",
+            "title": "Target Player"
+          },
+          "target_team": {
+            "type": "string",
+            "title": "Target Team"
+          },
+          "metric_profile": {
+            "type": "string",
+            "title": "Metric Profile"
+          },
+          "distance_metric": {
+            "type": "string",
+            "title": "Distance Metric"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/SimilarPlayerMatch"
+            },
+            "type": "array",
+            "title": "Matches"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/InferenceMetadata"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target_player",
+          "target_team",
+          "metric_profile",
+          "distance_metric",
+          "matches",
+          "metadata"
+        ],
+        "title": "ScoutingSimilarResponse",
+        "description": "Response payload returned by POST /api/v1/scouting/similar."
+      },
+      "ShotFeatures": {
+        "properties": {
+          "distance_to_goal": {
+            "type": "number",
+            "maximum": 125.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Distance To Goal",
+            "description": "Euclidean distance from shot origin to goal center (yards)."
+          },
+          "shot_angle_deg": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": 0.0,
+            "title": "Shot Angle Deg",
+            "description": "Total geometric angle between goalposts (degrees)."
+          },
+          "visible_angle_to_goal_deg": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": 0.0,
+            "title": "Visible Angle To Goal Deg",
+            "description": "Unobstructed goal angle accounting for defenders (degrees)."
+          },
+          "shot_eccentricity": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Shot Eccentricity",
+            "default": 0.0
+          },
+          "defenders_in_cone_outfield": {
+            "type": "integer",
+            "maximum": 11.0,
+            "minimum": 0.0,
+            "title": "Defenders In Cone Outfield",
+            "default": 1
+          },
+          "distance_to_nearest_defender": {
+            "type": "number",
+            "maximum": 125.0,
+            "minimum": 0.0,
+            "title": "Distance To Nearest Defender",
+            "default": 2.5
+          },
+          "distance_to_goalkeeper": {
+            "type": "number",
+            "maximum": 125.0,
+            "minimum": 0.0,
+            "title": "Distance To Goalkeeper",
+            "default": 10.0
+          },
+          "gk_depth_from_line": {
+            "type": "number",
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Gk Depth From Line",
+            "default": 2.0
+          },
+          "assist_pass_length": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 125.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assist Pass Length"
+          },
+          "is_header": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Is Header",
+            "default": 0
+          },
+          "is_first_time": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Is First Time",
+            "default": 0
+          },
+          "is_one_on_one": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Is One On One",
+            "default": 0
+          },
+          "is_open_goal": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Is Open Goal",
+            "default": 0
+          },
+          "under_pressure": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Under Pressure",
+            "default": 0
+          },
+          "follows_dribble": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Follows Dribble",
+            "default": 0
+          },
+          "is_volley": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Is Volley",
+            "default": 0
+          },
+          "is_assisted": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Is Assisted",
+            "default": 1
+          },
+          "assist_is_cross": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Assist Is Cross",
+            "default": 0
+          },
+          "assist_is_through_ball": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Assist Is Through Ball",
+            "default": 0
+          },
+          "assist_is_cutback": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Assist Is Cutback",
+            "default": 0
+          },
+          "is_counter": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Is Counter",
+            "default": 0
+          },
+          "is_set_piece": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Is Set Piece",
+            "default": 0
+          },
+          "body_part": {
+            "type": "string",
+            "enum": [
+              "head",
+              "left_foot",
+              "right_foot",
+              "other"
+            ],
+            "title": "Body Part",
+            "default": "right_foot"
+          },
+          "play_situation": {
+            "type": "string",
+            "enum": [
+              "open_play",
+              "counter_attack",
+              "set_piece"
+            ],
+            "title": "Play Situation",
+            "default": "open_play"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "distance_to_goal",
+          "shot_angle_deg",
+          "visible_angle_to_goal_deg"
+        ],
+        "title": "ShotFeatures",
+        "description": "Pre-shot spatial and contextual payload aligned with xg_model.joblib.",
+        "examples": [
+          {
+            "body_part": "right_foot",
+            "distance_to_goal": 11.0,
+            "is_one_on_one": 1,
+            "play_situation": "open_play",
+            "shot_angle_deg": 36.0,
+            "visible_angle_to_goal_deg": 29.0
+          }
+        ]
+      },
+      "SimilarPlayerMatch": {
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Rank"
+          },
+          "player_name": {
+            "type": "string",
+            "title": "Player Name"
+          },
+          "team_name": {
+            "type": "string",
+            "title": "Team Name"
+          },
+          "primary_position": {
+            "type": "string",
+            "title": "Primary Position"
+          },
+          "position_group": {
+            "type": "string",
+            "title": "Position Group"
+          },
+          "total_minutes_played": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Total Minutes Played"
+          },
+          "similarity_score": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Similarity Score"
+          },
+          "vaep_p90": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vaep P90"
+          },
+          "xg_buildup_p90": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Xg Buildup P90"
+          },
+          "top_matching_traits": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Top Matching Traits"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Metrics"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rank",
+          "player_name",
+          "team_name",
+          "primary_position",
+          "position_group",
+          "total_minutes_played",
+          "similarity_score"
+        ],
+        "title": "SimilarPlayerMatch",
+        "description": "Single tactical replacement candidate returned by FootballScout."
+      },
+      "WPPlayPrediction": {
+        "properties": {
+          "play_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Play Index"
+          },
+          "win_probability": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Win Probability"
+          },
+          "drive_outcomes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DriveOutcomeProbabilities"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "play_index",
+          "win_probability"
+        ],
+        "title": "WPPlayPrediction",
+        "description": "Single NFL play Win Probability and optional Drive Outcome forecast."
+      },
+      "WPPredictionRequest": {
+        "properties": {
+          "plays": {
+            "items": {
+              "$ref": "#/components/schemas/NFLPlayState"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Plays"
+          },
+          "include_drive_outcomes": {
+            "type": "boolean",
+            "title": "Include Drive Outcomes",
+            "description": "Include calibrated 5-class drive probabilities.",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "plays"
+        ],
+        "title": "WPPredictionRequest",
+        "description": "Batch request envelope for POST /api/v1/predict/wp."
+      },
+      "WPPredictionResponse": {
+        "properties": {
+          "predictions": {
+            "items": {
+              "$ref": "#/components/schemas/WPPlayPrediction"
+            },
+            "type": "array",
+            "title": "Predictions"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/InferenceMetadata"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "predictions",
+          "metadata"
+        ],
+        "title": "WPPredictionResponse",
+        "description": "Response payload returned by POST /api/v1/predict/wp."
+      },
+      "XGPredictionRequest": {
+        "properties": {
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/ShotFeatures"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Shots"
+          },
+          "model_version": {
+            "type": "string",
+            "enum": [
+              "v1",
+              "v2"
+            ],
+            "title": "Model Version",
+            "description": "Target xG model version (v1 geometry baseline; v2 player-adjusted challenger).",
+            "default": "v1"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "shots"
+        ],
+        "title": "XGPredictionRequest",
+        "description": "Batch request envelope for POST /api/v1/predict/xg."
+      },
+      "XGPredictionResponse": {
+        "properties": {
+          "predictions": {
+            "items": {
+              "$ref": "#/components/schemas/XGShotPrediction"
+            },
+            "type": "array",
+            "title": "Predictions"
+          },
+          "total_xg": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Total Xg"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/InferenceMetadata"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "predictions",
+          "total_xg",
+          "metadata"
+        ],
+        "title": "XGPredictionResponse",
+        "description": "Response payload returned by POST /api/v1/predict/xg."
+      },
+      "XGShotPrediction": {
+        "properties": {
+          "shot_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Shot Index"
+          },
+          "xg": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Xg"
+          },
+          "is_big_chance": {
+            "type": "boolean",
+            "title": "Is Big Chance",
+            "description": "True when calibrated xG >= 0.30."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "shot_index",
+          "xg",
+          "is_big_chance"
+        ],
+        "title": "XGShotPrediction",
+        "description": "Single calibrated expected-goals prediction output."
+      }
+    }
+  }
+}

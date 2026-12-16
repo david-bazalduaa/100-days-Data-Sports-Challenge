@@ -44,8 +44,8 @@ A **100-day intensive challenge** to build a professional sports analytics portf
 | **1 - Foundations** | 1-15 | Infrastructure, data pipelines, viz library | Done (`v0.1-foundations`) |
 | **2 - EDA & Features** | 16-35 | Exploration, feature stores, FootballScout | Done (`v0.2-eda-features`) |
 | **3 - Modeling** | 36-63 | Calibrated xG, NFL WP, DraftEdge, Monte Carlo, VAEP | Done (`v0.3-modeling`) |
-| **4 - Products** | 64-90 | Unified FastAPI + Docker, CI/CD, interactive apps, Drift | Pending |
-| **5 - Capstone & Launch** | 91-100 | Agentic Sports Copilot (RAG + Tools), demos, `v1.0.0` | Pending |
+| **4 - Products** | 64-90 | Unified FastAPI + Docker, CI/CD, Top 5 + Liga MX Live Dashboard, Player-Adjusted xG v2, NFL Team Models & 2026 Forecast, 4th-Down Engine, Drift | Pending |
+| **5 - Capstone & Launch** | 91-100 | Agentic Sports Copilot Chatbot (Hugging Face / LLM + Past & Future NFL/Football Tools), demos, `v1.0.0` | Pending |
 
 ---
 
