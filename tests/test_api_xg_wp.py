@@ -21,13 +21,15 @@ def test_health_and_models_endpoints(api_client: TestClient) -> None:
     assert health.status_code == 200
     h_body = health.json()
     assert h_body["status"] == "ok"
-    assert h_body["models_loaded"] == 2
+    assert h_body["models_loaded"] == 5
 
     models = api_client.get("/api/v1/models")
     assert models.status_code == 200
     m_body = models.json()
-    assert m_body["total_suites"] == 2
-    assert {item["suite"] for item in m_body["models"]} == {"football_xg", "nfl_wp"}
+    assert m_body["total_suites"] == 5
+    assert {"football_xg", "nfl_wp", "nfl_draft", "match_simulator", "football_scout"} == {
+        item["suite"] for item in m_body["models"]
+    }
     assert all(item["status"] == "ready" for item in m_body["models"])
 
 
