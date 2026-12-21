@@ -38,6 +38,7 @@ data/external/**/*.parquet
 !data/external/.gitkeep
 !data/raw/**/.gitkeep
 !data/processed/**/.gitkeep
+!data/processed/football/player_per90_metrics.parquet
 
 # ----- Models (serialized models) -----
 models/**/*.pkl
@@ -46,6 +47,11 @@ models/**/*.onnx
 models/**/*.pt
 models/**/*.h5
 !models/**/.gitkeep
+!models/football/xg_model.joblib
+!models/football/vaep_model.joblib
+!models/football/match_forecaster.joblib
+!models/nfl/wp_model.joblib
+!models/nfl/draft_model.joblib
 
 # ----- Reports (generated) -----
 reports/html/*.html

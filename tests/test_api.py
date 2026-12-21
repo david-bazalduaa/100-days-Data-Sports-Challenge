@@ -7,6 +7,7 @@ cleanup run identically to production.
 
 from __future__ import annotations
 
+import os
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -294,14 +295,21 @@ def test_concurrent_requests_thread_safety_and_determinism(client: TestClient) -
     )
 
 
+API_P95_SLA_MS: float = float(os.getenv("API_P95_SLA_MS", "20.0"))
+
+
 @pytest.mark.parametrize(
     ("route", "payload", "p95_sla_ms"),
     [
-        ("/predict/xg", {"shots": [VALID_XG_SHOT]}, 20.0),
-        ("/predict/nfl-wp", {"plays": [VALID_NFL_PLAY]}, 20.0),
-        ("/predict/draft", {"include_shap": False, "prospects": [VALID_DRAFT_PROSPECT]}, 20.0),
-        ("/simulate/match", VALID_SIM_PAYLOAD, 20.0),
-        ("/scout/similar", VALID_SCOUT_PAYLOAD, 20.0),
+        ("/predict/xg", {"shots": [VALID_XG_SHOT]}, API_P95_SLA_MS),
+        ("/predict/nfl-wp", {"plays": [VALID_NFL_PLAY]}, API_P95_SLA_MS),
+        (
+            "/predict/draft",
+            {"include_shap": False, "prospects": [VALID_DRAFT_PROSPECT]},
+            API_P95_SLA_MS,
+        ),
+        ("/simulate/match", VALID_SIM_PAYLOAD, API_P95_SLA_MS),
+        ("/scout/similar", VALID_SCOUT_PAYLOAD, API_P95_SLA_MS),
     ],
     ids=["xg", "nfl_wp", "draft", "simulate", "scout"],
 )
