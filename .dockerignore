@@ -1,0 +1,53 @@
+# Docker build context exclusions for the Unified Sports Analytics API.
+# Keeps build context under ~3 MB and prevents secrets or raw data leaks.
+
+# Git, IDE, and OS metadata
+.git/
+.github/
+.gitignore
+.vscode/
+.idea/
+.gemini/
+.agents/
+.DS_Store
+Thumbs.db
+
+# Secrets and local configuration
+.env
+.env.*
+*.key
+*.pem
+secrets/
+
+# Python caches and local virtual environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+env/
+
+# Research artifacts, docs, apps, and tests not required in API runtime image
+notebooks/
+docs/
+apps/
+reports/
+scripts/
+tests/
+mlruns/
+mlartifacts/
+mlflow.db
+mlflow.db-*
+implementation_plan.md
+README.md
+Makefile
+environment.yml
+
+# Exclude 217+ MB of raw/intermediate datasets except the required scouting feature store
+data/
+!data/processed/
+!data/processed/football/
+!data/processed/football/player_per90_metrics.parquet

@@ -12,13 +12,15 @@ from __future__ import annotations
 import argparse
 from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import seaborn as sns
 from sklearn.metrics.pairwise import cosine_similarity
 from sklearn.preprocessing import RobustScaler, StandardScaler
+
+if TYPE_CHECKING:
+    from matplotlib.figure import Figure
 
 DEFAULT_DATA_PATH: Path = (
     Path(__file__).resolve().parents[2]
@@ -249,7 +251,7 @@ def plot_similarity_results(
     results_df: pd.DataFrame,
     target_player: str,
     save_path: str | Path | None = None,
-) -> plt.Figure:
+) -> Figure:
     """
     Renders an editorial horizontal bar chart of similarity scores.
 
@@ -261,6 +263,9 @@ def plot_similarity_results(
     Returns:
         Matplotlib Figure instance.
     """
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+
     plt.style.use("dark_background")
     fig, ax = plt.subplots(figsize=(10, 5.5))
     fig.set_facecolor("#0e1117")
@@ -307,7 +312,7 @@ def plot_head_to_head(
     player_a: str,
     player_b: str,
     save_path: str | Path | None = None,
-) -> plt.Figure:
+) -> Figure:
     """
     Plots a dual horizontal diverging bar chart of standardized style metrics.
 
@@ -320,6 +325,8 @@ def plot_head_to_head(
     Returns:
         Matplotlib Figure instance.
     """
+    import matplotlib.pyplot as plt
+
     plt.style.use("dark_background")
     fig, ax = plt.subplots(figsize=(11, 6.2))
     fig.set_facecolor("#0e1117")

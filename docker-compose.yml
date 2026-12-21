@@ -1,0 +1,34 @@
+services:
+  sports-api:
+    image: sports-analytics-api:v0.4
+    container_name: sports-analytics-api
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+      target: runtime
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      PYTHONPATH: /app
+      PYTHONUNBUFFERED: "1"
+      LOKY_MAX_CPU_COUNT: "2"
+    volumes:
+      - ./models:/app/models:ro
+      - ./data/processed/football/player_per90_metrics.parquet:/app/data/processed/football/player_per90_metrics.parquet:ro
+    restart: unless-stopped
+    mem_limit: 1536m
+    cpus: 2.0
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import sys, urllib.request; r = urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3); sys.exit(0 if r.status == 200 else 1)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
