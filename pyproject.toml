@@ -128,6 +128,7 @@ addopts = "-v --tb=short"
 filterwarnings = [
     "ignore::pyparsing.exceptions.PyparsingDeprecationWarning:matplotlib.*",
     "ignore:Could not find the number of physical cores:UserWarning:joblib\\.externals\\.loky.*",
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated::fastapi\\.testclient",
 ]
 
 # ── MyPy ──
