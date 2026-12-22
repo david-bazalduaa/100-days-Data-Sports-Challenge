@@ -1,0 +1,25 @@
+# Render Blueprint for the Unified Sports Analytics Inference API
+# Deploys the hardened multi-stage container from api/Dockerfile on the Free tier.
+
+services:
+  - type: web
+    name: sports-analytics-api
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: main
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: LOKY_MAX_CPU_COUNT
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"

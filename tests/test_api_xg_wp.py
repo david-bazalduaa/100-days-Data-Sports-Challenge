@@ -16,7 +16,15 @@ def api_client() -> TestClient:
 
 
 def test_health_and_models_endpoints(api_client: TestClient) -> None:
-    """GET /health and GET /api/v1/models must report ready preloaded artifacts."""
+    """GET /, GET /health, CORS headers, and GET /api/v1/models must report ready artifacts."""
+    root = api_client.get("/", headers={"Origin": "https://david-bazalduaa.github.io"})
+    assert root.status_code == 200
+    r_body = root.json()
+    assert r_body["status"] == "ok"
+    assert r_body["models_loaded"] == 5
+    assert r_body["docs_url"] == "/docs"
+    assert root.headers.get("access-control-allow-origin") == "*"
+
     health = api_client.get("/health")
     assert health.status_code == 200
     h_body = health.json()

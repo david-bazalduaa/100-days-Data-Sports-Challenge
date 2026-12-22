@@ -7,11 +7,13 @@ backed by ``api/app/dependencies.py`` lifespan preloading.
 
 from __future__ import annotations
 
+import os
 import time
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from api.app.dependencies import RegistryDep, lifespan, score_nfl_wp
@@ -45,6 +47,34 @@ def create_app() -> FastAPI:
         version=API_VERSION,
         lifespan=lifespan,
     )
+
+    raw_origins = os.getenv("CORS_ORIGINS", "*").strip()
+    allowed_origins = (
+        ["*"]
+        if raw_origins == "*"
+        else [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
+    )
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["*"],
+    )
+
+    @application.get("/", tags=["Operations"], summary="API service discovery card")
+    def root_index(registry: RegistryDep) -> dict[str, object]:
+        """Return service metadata and navigation links for browser and API clients."""
+        return {
+            "service": "Unified Sports Analytics Inference API",
+            "api_version": API_VERSION,
+            "status": "ok" if registry.is_healthy() else "degraded",
+            "models_loaded": registry.models_loaded_count(),
+            "docs_url": "/docs",
+            "openapi_url": "/openapi.json",
+            "health_url": "/health",
+            "models_url": "/api/v1/models",
+        }
 
     @application.exception_handler(RequestValidationError)
     async def validation_exception_handler(

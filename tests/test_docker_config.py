@@ -33,9 +33,9 @@ def test_dockerfile_multi_stage_non_root_and_healthcheck() -> None:
     assert "libgomp1" in text and "rm -rf /var/lib/apt/lists/*" in text
     assert "USER appuser" in text
     assert "EXPOSE 8000" in text
-    assert "HEALTHCHECK" in text and "http://127.0.0.1:8000/health" in text
+    assert "HEALTHCHECK" in text and "/health" in text and "os.environ.get('PORT'" in text
     assert "curl" not in text
-    assert "uvicorn" in text and "api.app.main:app" in text
+    assert "exec uvicorn" in text and "api.app.main:app" in text and "${PORT:-8000}" in text
 
 
 def test_dockerignore_blocks_secrets_and_raw_data_while_whitelisting_scouting_parquet() -> None:
