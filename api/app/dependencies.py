@@ -206,7 +206,7 @@ class ModelRegistry:
             ModelStatusItem(
                 suite="football_scout",
                 status="ready" if bool(self.scouting_engines) else "unavailable",
-                version="1.0.0",
+                version="2.0.0",
                 artifact_kb=scout_kb,
             ),
         ]

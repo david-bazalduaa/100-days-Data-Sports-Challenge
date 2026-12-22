@@ -1,18 +1,19 @@
 """
-Player Similarity Engine Module.
+Player Similarity Engine Module (FootballScout v2).
 
-Day 28-29 of the 100 Days of Data & Sports Challenge (Phase 2: EDA & Feature Engineering).
-Provides vector-space modeling and cosine-similarity searching for finding statistical
-twins and replacement archetypes across football per-90 metrics. Supports programmatic
-import as well as command-line interface (CLI) execution with automatic plot generation.
+Phase 2 (Day 28-29) & Phase 4 (Day 71) of the 100 Days of Data & Sports Challenge.
+Provides recruitment-grade vector-space player matching across football per-90 style
+metrics and Phase 3 possession-value indicators (VAEP/90, xG Buildup/90). Supports
+tactical weighting profiles, custom weights, cosine vs. weighted Euclidean distance,
+age ceilings (max_age), and interpretable per-match trait attributions.
 """
 
 from __future__ import annotations
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 import pandas as pd
@@ -43,6 +44,85 @@ DEFAULT_STYLE_FEATURES: list[str] = [
     "pressures_p90",
 ]
 
+VALUE_METRICS: list[str] = [
+    "vaep_p90",
+    "xg_buildup_p90",
+]
+
+ALL_SCOUTING_FEATURES: list[str] = [*DEFAULT_STYLE_FEATURES, *VALUE_METRICS]
+
+METRIC_LABELS: dict[str, str] = {
+    "passes_completed_p90": "Passing Volume",
+    "progressive_passes_p90": "Progressive Passing",
+    "key_passes_p90": "Chance Creation",
+    "shots_p90": "Shot Volume",
+    "xg_p90": "Shot Quality (xG)",
+    "dribbles_completed_p90": "Dribbles & Ball Carrying",
+    "ball_recoveries_p90": "Ball Recoveries",
+    "interceptions_p90": "Interceptions",
+    "pressures_p90": "Pressing Intensity",
+    "vaep_p90": "VAEP Net Impact",
+    "xg_buildup_p90": "xG Buildup Involvement",
+}
+
+METRIC_PROFILES: dict[str, dict[str, float]] = {
+    "balanced": {
+        "passes_completed_p90": 1.0,
+        "progressive_passes_p90": 1.0,
+        "key_passes_p90": 1.0,
+        "shots_p90": 1.0,
+        "xg_p90": 1.0,
+        "dribbles_completed_p90": 1.0,
+        "ball_recoveries_p90": 1.0,
+        "interceptions_p90": 1.0,
+        "pressures_p90": 1.0,
+        "vaep_p90": 1.5,
+        "xg_buildup_p90": 1.25,
+    },
+    "progression": {
+        "passes_completed_p90": 2.0,
+        "progressive_passes_p90": 3.0,
+        "key_passes_p90": 1.5,
+        "shots_p90": 0.4,
+        "xg_p90": 0.4,
+        "dribbles_completed_p90": 2.0,
+        "ball_recoveries_p90": 0.6,
+        "interceptions_p90": 0.6,
+        "pressures_p90": 0.5,
+        "vaep_p90": 2.0,
+        "xg_buildup_p90": 3.0,
+    },
+    "finishing": {
+        "passes_completed_p90": 0.4,
+        "progressive_passes_p90": 0.6,
+        "key_passes_p90": 2.0,
+        "shots_p90": 3.0,
+        "xg_p90": 3.5,
+        "dribbles_completed_p90": 1.5,
+        "ball_recoveries_p90": 0.3,
+        "interceptions_p90": 0.3,
+        "pressures_p90": 0.4,
+        "vaep_p90": 2.5,
+        "xg_buildup_p90": 1.0,
+    },
+    "pressing": {
+        "passes_completed_p90": 0.5,
+        "progressive_passes_p90": 1.0,
+        "key_passes_p90": 0.4,
+        "shots_p90": 0.3,
+        "xg_p90": 0.3,
+        "dribbles_completed_p90": 0.5,
+        "ball_recoveries_p90": 3.0,
+        "interceptions_p90": 3.0,
+        "pressures_p90": 3.0,
+        "vaep_p90": 2.0,
+        "xg_buildup_p90": 0.8,
+    },
+}
+
+DistanceMetric = Literal["cosine", "euclidean"]
+MetricProfile = Literal["balanced", "progression", "finishing", "pressing"]
+
 
 class PlayerSimilarityEngine:
     """
@@ -67,10 +147,13 @@ class PlayerSimilarityEngine:
 
         Args:
             feature_cols: Sequence of column names to construct the player style vector.
+                When omitted, fit() uses DEFAULT_STYLE_FEATURES plus any Phase 3
+                possession-value metrics (vaep_p90, xg_buildup_p90) present in the table.
             scaler_type: 'standard' (zero mean, unit variance) or 'robust' (median/IQR).
             data_path: Optional path to a .parquet dataset to auto-load and fit.
             df: Optional DataFrame to auto-fit immediately upon instantiation.
         """
+        self._explicit_feature_cols: bool = feature_cols is not None
         self.feature_cols: list[str] = (
             list(feature_cols) if feature_cols is not None else list(DEFAULT_STYLE_FEATURES)
         )
@@ -117,15 +200,102 @@ class PlayerSimilarityEngine:
         """
         if df.empty:
             raise ValueError("Input player DataFrame is empty; at least one player is required.")
+
+        if not self._explicit_feature_cols:
+            available_value = [c for c in VALUE_METRICS if c in df.columns]
+            self.feature_cols = [*DEFAULT_STYLE_FEATURES, *available_value]
+
         missing_cols = [c for c in self.feature_cols if c not in df.columns]
         if missing_cols:
             raise KeyError(f"Missing required style feature columns: {missing_cols}")
 
         self.df = df.copy().reset_index(drop=True)
-        raw_matrix = self.df[self.feature_cols].values
+        raw_matrix = self.df[self.feature_cols].fillna(0.0).to_numpy(dtype=np.float64)
         self.X_scaled = self.scaler.fit_transform(raw_matrix)
         self._is_fitted = True
         return self
+
+    def _resolve_active_columns_and_weights(
+        self,
+        metric_profile: str,
+        metric_weights: Mapping[str, float] | None,
+        include_value_metrics: bool,
+    ) -> tuple[list[int], list[str], np.ndarray]:
+        """Resolve active feature indices, names, and validated positive weight vector."""
+        profile_key = metric_profile.lower()
+        if profile_key not in METRIC_PROFILES:
+            valid = ", ".join(sorted(METRIC_PROFILES))
+            raise ValueError(f"Unsupported metric_profile '{metric_profile}'. Choose from: {valid}")
+
+        if include_value_metrics:
+            active_indices = list(range(len(self.feature_cols)))
+        else:
+            active_indices = [
+                idx for idx, col in enumerate(self.feature_cols) if col not in VALUE_METRICS
+            ]
+            if not active_indices:
+                active_indices = list(range(len(self.feature_cols)))
+
+        active_cols = [self.feature_cols[idx] for idx in active_indices]
+        base_profile = METRIC_PROFILES[profile_key]
+        weights = np.array([float(base_profile.get(col, 1.0)) for col in active_cols], dtype=float)
+
+        if metric_weights is not None:
+            if not metric_weights:
+                raise ValueError("metric_weights cannot be empty when provided.")
+            for key, val in metric_weights.items():
+                if not np.isfinite(val) or val < 0.0:
+                    raise ValueError(
+                        f"Weight for '{key}' must be finite and non-negative, got {val}."
+                    )
+            for idx, col in enumerate(active_cols):
+                if col in metric_weights:
+                    weights[idx] = float(metric_weights[col])
+
+        if float(weights.sum()) <= 0.0:
+            raise ValueError("Sum of active feature weights must be strictly positive.")
+
+        return active_indices, active_cols, weights
+
+    @staticmethod
+    def _extract_top_matching_traits(
+        target_z: np.ndarray,
+        cand_z: np.ndarray,
+        active_cols: list[str],
+        weights: np.ndarray,
+        distance_metric: str,
+        n_traits: int = 3,
+    ) -> list[str]:
+        """Return human-readable names of the top aligned traits between target and candidate."""
+        diffs = np.abs(target_z - cand_z)
+        shared_strength = np.maximum(np.minimum(target_z, cand_z), 0.0)
+        if distance_metric == "cosine":
+            # Reward positive directional alignment, prioritizing shared above-average strengths
+            alignment = weights * (target_z * cand_z) * (1.0 + 0.5 * shared_strength)
+            order = sorted(
+                range(len(active_cols)),
+                key=lambda i: (
+                    shared_strength[i] > 0.0,
+                    alignment[i] > 0.0,
+                    alignment[i],
+                    -diffs[i],
+                ),
+                reverse=True,
+            )
+        else:
+            # Reward high-weight metrics with small z-score gap and shared positive strength
+            affinity = weights * (1.0 + 0.8 * shared_strength) / (1.0 + diffs)
+            order = sorted(
+                range(len(active_cols)),
+                key=lambda i: (affinity[i], -diffs[i]),
+                reverse=True,
+            )
+
+        top_cols = [active_cols[i] for i in order[:n_traits]]
+        return [
+            METRIC_LABELS.get(col, col.replace("_p90", "").replace("_", " ").title())
+            for col in top_cols
+        ]
 
     def find_similar(
         self,
@@ -133,18 +303,29 @@ class PlayerSimilarityEngine:
         top_n: int = 5,
         same_position: bool = True,
         min_minutes: float = 200.0,
+        max_age: int | None = None,
+        distance_metric: DistanceMetric = "cosine",
+        metric_profile: MetricProfile = "balanced",
+        metric_weights: Mapping[str, float] | None = None,
+        include_value_metrics: bool = True,
     ) -> pd.DataFrame:
-        """
-        Identifies the top N most similar players based on Cosine Similarity.
+        """Identify the top N tactical replacements using weighted similarity search.
 
         Args:
             player_name: Full or partial string name of the target player.
             top_n: Number of similar players to return.
-            same_position: If True, restrains candidate pool to target's position_group.
+            same_position: If True, restricts candidate pool to target's position_group.
             min_minutes: Minimum total minutes played required for candidate eligibility.
+            max_age: Optional upper age bound (inclusive) for youth recruitment filters.
+            distance_metric: 'cosine' (style shape) or 'euclidean' (magnitude-sensitive level).
+            metric_profile: Tactical weighting preset ('balanced', 'progression', 'finishing',
+                or 'pressing').
+            metric_weights: Optional non-negative per-metric weights overriding metric_profile.
+            include_value_metrics: Whether to include Phase 3 vaep_p90 and xg_buildup_p90.
 
         Returns:
-            DataFrame of top N similar players with similarity scores and key metrics.
+            DataFrame of top N similar players with similarity_score, top_matching_traits,
+            and per-90 style/value metrics.
         """
         if not self._is_fitted or self.df is None or self.X_scaled is None:
             raise RuntimeError("Engine must be fitted before running similarity searches.")
@@ -152,15 +333,25 @@ class PlayerSimilarityEngine:
             raise ValueError(f"top_n must be >= 1, got {top_n}.")
         if min_minutes < 0.0:
             raise ValueError(f"min_minutes must be non-negative, got {min_minutes}.")
+        metric_key = distance_metric.lower()
+        if metric_key not in ("cosine", "euclidean"):
+            raise ValueError(
+                f"Unsupported distance_metric '{distance_metric}'. Choose 'cosine' or 'euclidean'."
+            )
+
+        active_indices, active_cols, weights = self._resolve_active_columns_and_weights(
+            metric_profile=metric_profile,
+            metric_weights=metric_weights,
+            include_value_metrics=include_value_metrics,
+        )
 
         # Locate target player (case-insensitive substring match)
         matches = self.df[self.df["player_name"].str.contains(player_name, case=False, na=False)]
         if matches.empty:
             raise ValueError(f"Player matching '{player_name}' not found in candidate pool.")
 
-        target_idx = matches.index[0]
+        target_idx = int(matches.index[0])
         target_row = self.df.loc[target_idx]
-        target_vec = self.X_scaled[target_idx].reshape(1, -1)
 
         # Build candidate mask
         mask = (self.df["total_minutes_played"] >= min_minutes) & (
@@ -168,31 +359,71 @@ class PlayerSimilarityEngine:
         )
         if same_position and "position_group" in self.df.columns:
             mask = mask & (self.df["position_group"] == target_row["position_group"])
+        if max_age is not None:
+            if max_age < 16:
+                raise ValueError(f"max_age must be >= 16, got {max_age}.")
+            if "age" not in self.df.columns:
+                raise ValueError(
+                    "Age metadata ('age' column) is not available in the fitted dataset."
+                )
+            mask = mask & self.df["age"].notna() & (self.df["age"] <= max_age)
 
-        candidate_indices = self.df[mask].index
+        candidate_indices = self.df[mask].index.to_numpy()
         if len(candidate_indices) == 0:
             raise ValueError("No eligible candidates found matching the specified filters.")
 
-        candidate_vecs = self.X_scaled[candidate_indices]
-        sim_scores = cosine_similarity(target_vec, candidate_vecs)[0]
+        sqrt_w = np.sqrt(weights)
+        target_z = self.X_scaled[target_idx, active_indices]
+        cand_z = self.X_scaled[np.ix_(candidate_indices, active_indices)]
+
+        target_weighted = (target_z * sqrt_w).reshape(1, -1)
+        cand_weighted = cand_z * sqrt_w
+
+        if metric_key == "cosine":
+            raw_sims = cosine_similarity(target_weighted, cand_weighted)[0]
+            sim_scores = np.clip(raw_sims * 100.0, -100.0, 100.0)
+        else:
+            weighted_sq_diff = np.sum((cand_weighted - target_weighted) ** 2, axis=1)
+            weighted_rms_dist = np.sqrt(weighted_sq_diff / float(weights.sum()))
+            sim_scores = np.clip(100.0 * np.exp(-weighted_rms_dist / 2.0), 0.0, 100.0)
 
         candidates_df = self.df.loc[candidate_indices].copy()
-        candidates_df["similarity_score"] = np.round(sim_scores * 100.0, 1)
+        candidates_df["similarity_score"] = np.round(sim_scores, 2)
+        candidates_df["_cand_pos"] = np.arange(len(candidate_indices))
 
-        results = candidates_df.sort_values("similarity_score", ascending=False).head(top_n)
+        ranked = candidates_df.sort_values("similarity_score", ascending=False).head(top_n).copy()
+        ranked["top_matching_traits"] = [
+            self._extract_top_matching_traits(
+                target_z=target_z,
+                cand_z=cand_z[int(pos)],
+                active_cols=active_cols,
+                weights=weights,
+                distance_metric=metric_key,
+                n_traits=3,
+            )
+            for pos in ranked["_cand_pos"].to_numpy()
+        ]
+        ranked = ranked.drop(columns=["_cand_pos"])
 
-        display_cols = [
+        meta_cols = [
             "player_name",
             "team_name",
             "primary_position",
             "position_group",
             "total_minutes_played",
             "similarity_score",
-        ] + [c for c in self.feature_cols if c in candidates_df.columns]
+            "top_matching_traits",
+        ]
+        if "age" in ranked.columns:
+            meta_cols.insert(4, "age")
 
-        res = results[display_cols].reset_index(drop=True)
-        res.attrs["target_player"] = target_row["player_name"]
-        res.attrs["target_team"] = target_row["team_name"]
+        feature_display = [c for c in self.feature_cols if c in ranked.columns]
+        res = ranked[meta_cols + feature_display].reset_index(drop=True)
+        res.attrs["target_player"] = str(target_row["player_name"])
+        res.attrs["target_team"] = str(target_row["team_name"])
+        res.attrs["metric_profile"] = metric_profile
+        res.attrs["distance_metric"] = metric_key
+        res.attrs["active_features"] = active_cols
         return res
 
     def compare_players(self, player_a_name: str, player_b_name: str) -> pd.DataFrame:

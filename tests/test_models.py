@@ -564,7 +564,7 @@ def test_models_package_lazy_exports_and_default_loaders() -> None:
 
 def test_player_similarity_engine_contract_and_defensive_checks() -> None:
     """PlayerSimilarityEngine must enforce input validation and bounded similarity scores."""
-    from src.models import PlayerSimilarityEngine
+    from src.models import PlayerSimilarityEngine, player_similarity
 
     synthetic_df = pd.DataFrame(
         {
@@ -600,3 +600,26 @@ def test_player_similarity_engine_contract_and_defensive_checks() -> None:
         PlayerSimilarityEngine().fit(synthetic_df.iloc[0:0])
     with pytest.raises(ValueError, match="top_n"):
         engine.find_similar("Modric", top_n=0)
+    with pytest.raises(ValueError, match="Unsupported distance_metric"):
+        engine.find_similar("Modric", distance_metric="manhattan")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="Unsupported metric_profile"):
+        engine.find_similar("Modric", metric_profile="unknown")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="Age metadata"):
+        engine.find_similar("Modric", max_age=23)
+
+    # v2 contract on enriched production Parquet (VAEP/90, xG Buildup/90, real age)
+    prod_engine = PlayerSimilarityEngine(
+        scaler_type="robust", data_path=player_similarity.DEFAULT_DATA_PATH
+    )
+    u25_df = prod_engine.find_similar(
+        "Modri",
+        top_n=4,
+        same_position=True,
+        max_age=25,
+        metric_profile="progression",
+        distance_metric="euclidean",
+    )
+    assert len(u25_df) == 4
+    assert (u25_df["age"] <= 25).all()
+    assert (u25_df["similarity_score"] >= 0.0).all() and (u25_df["similarity_score"] <= 100.0).all()
+    assert all(len(traits) == 3 for traits in u25_df["top_matching_traits"])

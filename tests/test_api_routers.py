@@ -143,3 +143,77 @@ def test_scouting_router_similarity_robust_scaler_and_404(api_client: TestClient
     )
     assert missing.status_code == 404
     assert missing.json()["error_code"] == "HTTP_404"
+
+
+def test_scouting_v2_profiles_euclidean_max_age_and_value_metrics(
+    api_client: TestClient,
+) -> None:
+    """POST /scout/similar v2 must honor profiles, euclidean distance, max_age, and VAEP/Buildup."""
+    prog_resp = api_client.post(
+        "/scout/similar",
+        json={
+            "player_name": "Modri",
+            "top_n": 5,
+            "same_position": True,
+            "min_minutes": 200.0,
+            "max_age": 25,
+            "scaler_type": "robust",
+            "distance_metric": "cosine",
+            "metric_profile": "progression",
+            "include_value_metrics": True,
+        },
+    )
+    assert prog_resp.status_code == 200
+    prog_body = prog_resp.json()
+    assert prog_body["metadata"]["model_version"] == "2.0.0"
+    assert prog_body["metric_profile"] == "progression"
+    assert prog_body["distance_metric"] == "cosine"
+    assert len(prog_body["matches"]) == 5
+    assert all(m["age"] is not None and m["age"] <= 25 for m in prog_body["matches"])
+    assert all(
+        m["vaep_p90"] is not None and m["xg_buildup_p90"] is not None for m in prog_body["matches"]
+    )
+    assert all(len(m["top_matching_traits"]) == 3 for m in prog_body["matches"])
+
+    # Euclidean distance on Messi returns bounded (0, 100] scores and distinct ranking vs. pressing
+    euc_resp = api_client.post(
+        "/api/v1/scouting/similar",
+        json={
+            "player_name": "Messi",
+            "top_n": 3,
+            "same_position": False,
+            "scaler_type": "robust",
+            "distance_metric": "euclidean",
+            "metric_profile": "finishing",
+            "include_value_metrics": True,
+        },
+    )
+    assert euc_resp.status_code == 200
+    euc_matches = euc_resp.json()["matches"]
+    assert len(euc_matches) == 3
+    assert all(0.0 <= m["similarity_score"] <= 100.0 for m in euc_matches)
+
+    # Custom metric_weights override
+    custom_resp = api_client.post(
+        "/scout/similar",
+        json={
+            "player_name": "Modri",
+            "top_n": 3,
+            "metric_weights": {"vaep_p90": 4.0, "xg_buildup_p90": 4.0},
+        },
+    )
+    assert custom_resp.status_code == 200
+    assert len(custom_resp.json()["matches"]) == 3
+
+    # Valid but overly strict filter returns clean 404 (never 500)
+    empty_resp = api_client.post(
+        "/scout/similar",
+        json={"player_name": "Modri", "max_age": 17, "min_minutes": 600.0},
+    )
+    assert empty_resp.status_code == 404
+    assert empty_resp.json()["error_code"] == "HTTP_404"
+
+    # Impossible age below schema floor returns clean 422
+    bad_age = api_client.post("/scout/similar", json={"player_name": "Modri", "max_age": 10})
+    assert bad_age.status_code == 422
+    assert bad_age.json()["error_code"] == "VALIDATION_ERROR"

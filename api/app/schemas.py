@@ -772,6 +772,7 @@ class SimilarPlayerMatch(StrictBaseModel):
     team_name: str
     primary_position: str
     position_group: str
+    age: int | None = Field(default=None, ge=16, le=45)
     total_minutes_played: float = Field(..., ge=0.0)
     similarity_score: float = Field(..., ge=-100.0, le=100.0)
     vaep_p90: float | None = None
