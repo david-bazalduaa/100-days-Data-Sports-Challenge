@@ -7,6 +7,7 @@ without circular imports with ``api/app/main.py``.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -32,6 +33,8 @@ from src.models import (
     xg_inference,
 )
 
+logger = logging.getLogger(__name__)
+
 
 @dataclass
 class ModelRegistry:
@@ -53,18 +56,21 @@ class ModelRegistry:
         except Exception as exc:  # pragma: no cover - defensive startup guard
             self.xg_artifact = None
             self.load_errors["football_xg"] = str(exc)
+            logger.exception("Failed to load football_xg artifact")
 
         try:
             self.wp_artifact = wp_inference.load_wp_artifact()
         except Exception as exc:  # pragma: no cover - defensive startup guard
             self.wp_artifact = None
             self.load_errors["nfl_wp"] = str(exc)
+            logger.exception("Failed to load nfl_wp artifact")
 
         try:
             self.draft_artifact = draft_model.load_draft_artifact()
         except Exception as exc:  # pragma: no cover - defensive startup guard
             self.draft_artifact = None
             self.load_errors["nfl_draft"] = str(exc)
+            logger.exception("Failed to load nfl_draft artifact")
 
         self.simulator_ready = True
 
@@ -77,6 +83,7 @@ class ModelRegistry:
         except Exception as exc:  # pragma: no cover - defensive startup guard
             self.scouting_engines = {}
             self.load_errors["football_scout"] = str(exc)
+            logger.exception("Failed to load football_scout parquet")
 
         if warmup:
             self._warmup_models()
